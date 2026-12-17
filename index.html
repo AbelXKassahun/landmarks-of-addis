@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Addis Landmark</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="labels"></div>
+  <div id="tip" hidden></div>
+
+  <aside id="side" class="panel">
+    <header class="brand">
+      <div class="flag"><i></i><i></i><i></i></div>
+      <h1>Addis Landmark</h1>
+      <p class="am">አዲስ አበባ</p>
+      <p class="meta" id="meta"></p>
+    </header>
+    <label class="search">
+      <input id="search" type="search" placeholder="Find a place…" autocomplete="off" />
+    </label>
+    <ul id="results" hidden></ul>
+    <h2 class="section">Sub-cities</h2>
+    <ul id="regions"></ul>
+    <h2 class="section">Landmark types</h2>
+    <ul id="legend"></ul>
+  </aside>
+
+  <aside id="detail" class="panel"></aside>
+
+  <nav id="toolbar" class="panel">
+    <button id="btn-overview" title="Back to the whole city (Esc)">Overview</button>
+    <button id="btn-tour" class="primary">▶ Tour</button>
+    <span class="sep"></span>
+    <button class="toggle on" data-layer="roads"><i style="background:#ffd166"></i>Roads</button>
+    <button class="toggle on" data-layer="rail"><i style="background:#06d6a0"></i>Light rail</button>
+    <button class="toggle on" data-layer="buildings"><i style="background:#e9e4da"></i>Buildings</button>
+    <button class="toggle on" data-layer="landmarks"><i style="background:#c9a227"></i>Landmarks</button>
+  </nav>
+
+  <button id="compass" title="Face north">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="29" />
+      <g id="needle">
+        <path d="M32 8 L39 32 L32 29 L25 32 Z" class="n" />
+        <path d="M32 56 L39 32 L32 35 L25 32 Z" class="s" />
+        <text x="32" y="6.5">N</text>
+      </g>
+    </svg>
+  </button>
+
+  <div id="loading">Drawing the city…</div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
