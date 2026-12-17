@@ -4,7 +4,8 @@ import { SUBCITIES, LANDMARKS, CATEGORIES, MENTAL_MAP } from './data.js';
 import { project, pointInPoly, area, distToPoly, bbox, labelPoint } from './geo.js';
 import { buildModel, minibus, bajaj, train, jet } from './models.js';
 
-const MODEL_SCALE = 1.25;
+const MODEL_SCALE = 3.6;
+const VEH = 2.8; // vehicles are blown up too, so they read from far away
 const INK = '#3a3b3f';
 
 // ---------- Load data + fonts ----------
@@ -90,7 +91,52 @@ const landmarks = LANDMARKS.map((l, i) => {
   return { ...l, i, xz, cell };
 });
 const MESKEL = landmarks.find((l) => l.name === 'Meskel Square');
-const modelSpots = landmarks.filter((l) => l.model).map((l) => l.xz);
+
+// Build the models now, so we know how much room each one needs.
+// Like the printed souvenir maps, models are drawn far bigger than real life.
+// So in the crowded centre they are pushed apart a little, and a pin line
+// shows where each one really is.
+const models = landmarks.filter((l) => l.model);
+for (const l of models) {
+  const g = buildModel(l.model, l.i * 7919 + 13);
+  g.scale.setScalar(MODEL_SCALE * (l.scale ?? 1));
+  g.rotation.y = ((l.rot ?? 0) * Math.PI) / 180;
+  const b = new THREE.Box3().setFromObject(g);
+  l.obj = g;
+  l.top = b.max.y;
+  l.r = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2 * 0.82;
+  l.pos = [...l.xz];
+}
+for (let it = 0; it < 900; it++) {
+  for (let i = 0; i < models.length; i++) for (let j = i + 1; j < models.length; j++) {
+    const a = models[i], b = models[j];
+    let dx = b.pos[0] - a.pos[0], dz = b.pos[1] - a.pos[1];
+    let d = Math.hypot(dx, dz);
+    const min = a.r + b.r + 0.12;
+    if (d >= min) continue;
+    if (d < 1e-6) { dx = 1; dz = 0; d = 1; }
+    const push = min - d, ma = a.r * a.r, mb = b.r * b.r;
+    const ka = (push * mb) / (ma + mb), kb = (push * ma) / (ma + mb);
+    a.pos[0] -= (dx / d) * ka; a.pos[1] -= (dz / d) * ka;
+    b.pos[0] += (dx / d) * kb; b.pos[1] += (dz / d) * kb;
+  }
+  if (it >= 700) continue; // last rounds only push, so nothing is left overlapping
+  for (const l of models) {
+    const pull = inCity(l.pos[0], l.pos[1]) ? 0.02 : 0.15;
+    l.pos[0] += (l.xz[0] - l.pos[0]) * pull;
+    l.pos[1] += (l.xz[1] - l.pos[1]) * pull;
+  }
+}
+for (const l of landmarks) {
+  if (l.pos) continue;
+  l.pos = l.xz;
+  // a place drawn inside a model (St. George's in Piazza) moves with it
+  if (l.noBadge) {
+    const m = models.map((o) => ({ o, d: Math.hypot(o.xz[0] - l.xz[0], o.xz[1] - l.xz[1]) })).sort((a, b) => a.d - b.d)[0].o;
+    l.pos = [l.xz[0] + m.pos[0] - m.xz[0], l.xz[1] + m.pos[1] - m.xz[1]];
+  }
+}
+const modelSpots = models.map((l) => l.pos);
 
 // ---------- Renderer, scene, camera ----------
 const canvas = document.getElementById('scene');
@@ -319,25 +365,25 @@ addFlat(new THREE.LineSegments(
   lineSegments(clipLines(LINES.minor), '#bab6af', '#d8d5cf'),
   new THREE.LineBasicMaterial({ vertexColors: true, depthWrite: false }),
 ), 0.004, streets);
-addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.tertiary), 0.03), flatMat('#c9c5d1')), 0.005, streets);
-addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.secondary), 0.045), flatMat('#bbb6c8')), 0.006, streets);
-addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.primary), 0.065), flatMat('#a7a2b8')), 0.007, streets);
+addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.tertiary), 0.045), flatMat('#c9c5d1')), 0.005, streets);
+addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.secondary), 0.075), flatMat('#bbb6c8')), 0.006, streets);
+addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.primary), 0.11), flatMat('#a7a2b8')), 0.007, streets);
 // main highways (Ring Road, expressways) are raised asphalt, like a model road
-const ASPH_H = 0.025;
+const ASPH_H = 0.05;
 const trunkLines = clipLines(LINES.trunk);
 {
-  const m = new THREE.Mesh(ribbonGeometry(trunkLines, 0.1, ASPH_H), new THREE.MeshStandardMaterial({ color: '#606268', roughness: 0.85 }));
+  const m = new THREE.Mesh(ribbonGeometry(trunkLines, 0.22, ASPH_H), new THREE.MeshStandardMaterial({ color: '#606268', roughness: 0.85 }));
   m.castShadow = m.receiveShadow = true;
   streets.add(m);
-  addFlat(new THREE.Mesh(ribbonGeometry(trunkLines, 0.008), flatMat('#e8e2cf')), ASPH_H + 0.001, streets);
+  addFlat(new THREE.Mesh(ribbonGeometry(trunkLines, 0.014), flatMat('#e8e2cf')), ASPH_H + 0.001, streets);
 }
 // railways: old line as a grey band, light rail raised on posts
-addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.rail), 0.03), flatMat('#8b8580')), 0.008, streets);
-const RAIL_Y = 0.07;
+addFlat(new THREE.Mesh(ribbonGeometry(clipLines(LINES.rail), 0.05), flatMat('#8b8580')), 0.008, streets);
+const RAIL_Y = 0.16;
 const lightRail = clipLines(LINES.light_rail);
 {
-  const deck = new THREE.Mesh(ribbonGeometry(lightRail, 0.05, 0.015), new THREE.MeshStandardMaterial({ color: '#d9d6cf', roughness: 0.8 }));
-  deck.position.y = RAIL_Y - 0.015;
+  const deck = new THREE.Mesh(ribbonGeometry(lightRail, 0.13, 0.03), new THREE.MeshStandardMaterial({ color: '#d9d6cf', roughness: 0.8 }));
+  deck.position.y = RAIL_Y - 0.03;
   deck.castShadow = deck.receiveShadow = true;
   streets.add(deck);
   const posts = [];
@@ -348,14 +394,14 @@ const lightRail = clipLines(LINES.light_rail);
       if (acc > 0.5) { acc = 0; posts.push([L[i * 2], L[i * 2 + 1]]); }
     }
   }
-  const pg = new THREE.CylinderGeometry(0.008, 0.008, RAIL_Y - 0.015, 5).translate(0, (RAIL_Y - 0.015) / 2, 0);
+  const pg = new THREE.CylinderGeometry(0.02, 0.02, RAIL_Y - 0.03, 6).translate(0, (RAIL_Y - 0.03) / 2, 0);
   const pm = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({ color: '#c9c5bd' }), Math.max(1, posts.length));
   const d = new THREE.Object3D();
   posts.forEach(([x, z], i) => { d.position.set(x, 0, z); d.updateMatrix(); pm.setMatrixAt(i, d.matrix); });
   pm.count = posts.length;
   pm.castShadow = true;
   streets.add(pm);
-  const stripe = new THREE.Mesh(ribbonGeometry(lightRail, 0.014), new THREE.MeshStandardMaterial({ color: '#2f8f55' }));
+  const stripe = new THREE.Mesh(ribbonGeometry(lightRail, 0.03), new THREE.MeshStandardMaterial({ color: '#2f8f55' }));
   stripe.position.y = RAIL_Y + 0.001;
   streets.add(stripe);
 }
@@ -460,18 +506,42 @@ for (const c of cells) {
   }, 1024, 260, w, p[0], p[1], 0.016);
 }
 
+// Neighbourhood names, printed small in ink, like a street atlas
+for (const l of landmarks) {
+  if (l.cat !== 'area' || l.model) continue;
+  const name = l.name.toUpperCase();
+  const w = 0.5 + name.length * 0.2;
+  textPlane((g, W, H) => {
+    g.font = '700 64px Montserrat';
+    g.fillStyle = INK;
+    g.globalAlpha = 0.72;
+    g.textBaseline = 'middle';
+    spaced(g, name, W / 2, H / 2, 10);
+  }, 96 * name.length + 120, 110, w, l.xz[0], l.xz[1] + 0.45, 0.017);
+}
+
 // ---------- Landmark models + place badges ----------
 const hitTargets = [];
 for (const l of landmarks) {
   if (l.model) {
-    const g = buildModel(l.model, l.i * 7919 + 13);
-    g.scale.setScalar(MODEL_SCALE * (l.scale ?? 1));
-    g.position.set(l.xz[0], 0, l.xz[1]);
-    g.rotation.y = ((l.rot ?? 0) * Math.PI) / 180;
+    const g = l.obj;
+    g.position.set(l.pos[0], 0, l.pos[1]);
     g.traverse((o) => { if (o.isMesh) o.userData.landmark = l; });
-    l.obj = g;
-    l.top = new THREE.Box3().setFromObject(g).max.y;
     layers.models.add(g);
+    // pin line from the model back to the real spot
+    const off = Math.hypot(l.pos[0] - l.xz[0], l.pos[1] - l.xz[1]);
+    if (off > l.r * 0.55) {
+      const ink = new THREE.MeshLambertMaterial({ color: INK });
+      const len = off;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, 0.045), ink);
+      bar.position.set((l.pos[0] + l.xz[0]) / 2, 0.014, (l.pos[1] + l.xz[1]) / 2);
+      bar.rotation.y = -Math.atan2(l.pos[1] - l.xz[1], l.pos[0] - l.xz[0]);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 24), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+      const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.034, 24), new THREE.MeshLambertMaterial({ color: CATEGORIES[l.cat].color }));
+      ring.position.set(l.xz[0], 0.015, l.xz[1]);
+      dot.position.set(l.xz[0], 0.017, l.xz[1]);
+      for (const m of [bar, ring, dot]) { m.receiveShadow = true; m.userData.landmark = l; g.parent.add(m); }
+    }
   } else if (l.noBadge) {
     l.obj = new THREE.Group();
     l.top = 0.05;
@@ -479,12 +549,12 @@ for (const l of landmarks) {
   } else {
     const g = new THREE.Group();
     const col = CATEGORIES[l.cat].color;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 28), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }));
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 28), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }));
     base.position.y = 0.015;
-    const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.032, 28), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+    const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.032, 28), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
     dot.position.y = 0.017;
     g.add(base, dot);
-    g.position.set(l.xz[0], 0, l.xz[1]);
+    g.position.set(l.pos[0], 0, l.pos[1]);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.landmark = l; } });
     l.obj = g;
     l.dot = dot;
@@ -534,28 +604,28 @@ function spawn(obj, L, y, speed, scale) {
   movers.push({ obj, path, s: rnd() * path.len, dir: rnd() < 0.5 ? 1 : -1, speed });
 }
 const mainRoads = [...clipLines(LINES.primary), ...clipLines(LINES.secondary)].filter((L) => inCity(L[0], L[1]) && lenOf(L) > 0.9);
-shuffle(mainRoads).slice(0, 70).forEach((L) => spawn(minibus(), L, 0.008, 0.18 + rnd() * 0.12, 1.4));
-shuffle(trunkLines.filter((L) => lenOf(L) > 1.2)).slice(0, 18).forEach((L) => spawn(minibus(), L, ASPH_H, 0.3, 1.4));
+shuffle(mainRoads).slice(0, 70).forEach((L) => spawn(minibus(), L, 0.008, 0.3 + rnd() * 0.2, VEH));
+shuffle(trunkLines.filter((L) => lenOf(L) > 1.2)).slice(0, 18).forEach((L) => spawn(minibus(), L, ASPH_H, 0.5, VEH));
 // bajaj are kept out of the centre, so they live on outer streets
 const outer = clipLines([...LINES.tertiary, ...LINES.minor]).filter((L) => {
   const d = Math.hypot(L[0] - MESKEL.xz[0], L[1] - MESKEL.xz[1]);
   return d > 6 && inCity(L[0], L[1]) && lenOf(L) > 0.6;
 });
-shuffle(outer).slice(0, 45).forEach((L) => spawn(bajaj(), L, 0.006, 0.1 + rnd() * 0.06, 1.5));
-lightRail.filter((L) => lenOf(L) > 1.5).sort((a, b) => lenOf(b) - lenOf(a)).slice(0, 6).forEach((L) => spawn(train(), L, RAIL_Y + 0.002, 0.35, 1.5));
+shuffle(outer).slice(0, 45).forEach((L) => spawn(bajaj(), L, 0.006, 0.18 + rnd() * 0.1, VEH));
+lightRail.filter((L) => lenOf(L) > 1.5).sort((a, b) => lenOf(b) - lenOf(a)).slice(0, 6).forEach((L) => spawn(train(), L, RAIL_Y + 0.002, 0.6, VEH));
 
 const airport = landmarks.find((l) => l.model === 'airport');
 const plane = jet();
-plane.scale.setScalar(MODEL_SCALE * 1.2);
+plane.scale.setScalar(MODEL_SCALE);
 layers.vehicles.add(plane);
 
 // chimney smoke
 const puffs = [];
 {
-  const geo = new THREE.SphereGeometry(0.03, 10, 8);
+  const geo = new THREE.SphereGeometry(0.03 * MODEL_SCALE / 1.25, 10, 8);
   for (const l of landmarks) {
     for (const s of l.obj.userData.smoke ?? []) {
-      const world = new THREE.Vector3(...s).multiplyScalar(MODEL_SCALE).applyAxisAngle(new THREE.Vector3(0, 1, 0), l.obj.rotation.y).add(l.obj.position);
+      const world = new THREE.Vector3(...s).multiplyScalar(MODEL_SCALE * (l.scale ?? 1)).applyAxisAngle(new THREE.Vector3(0, 1, 0), l.obj.rotation.y).add(l.obj.position);
       for (let k = 0; k < 7; k++) {
         const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: '#f2f0ec', transparent: true, depthWrite: false }));
         layers.models.add(m);
@@ -572,7 +642,7 @@ for (const l of landmarks) {
   el.className = 'lbl mark hide';
   el.innerHTML = `<i class="dot" style="background:${CATEGORIES[l.cat].color}"></i>${l.name}`;
   labelRoot.appendChild(el);
-  l.label = { el, w: 0, h: 0, world: new THREE.Vector3(l.xz[0], l.top + 0.2, l.xz[1]) };
+  l.label = { el, w: 0, h: 0, world: new THREE.Vector3(l.pos[0], l.top + 0.25, l.pos[1]) };
 }
 
 // ---------- State + look ----------
@@ -622,21 +692,22 @@ function whereFromMeskel([x, z]) {
 }
 const esc = (s) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const detail = document.getElementById('detail');
+const CLOSE = '<button class="close" title="Hide this card" aria-label="Hide this card">×</button>';
 
 function renderIntro() {
-  detail.innerHTML = `
+  detail.innerHTML = CLOSE + `
     <div class="kicker">How to picture it</div>
     <h2>Hold the city in your head</h2>
     <ol class="rules">${MENTAL_MAP.map(([t, d]) => `<li><b>${t}</b>${d}</li>`).join('')}</ol>
     <p class="hint">Click a sub-city or a model, or press <b>Tour</b>. Drag to orbit, right-drag to pan, scroll to zoom.</p>
-    <p class="note">Borders, streets, rivers and rail: © OpenStreetMap contributors. OSM still shows 10 sub-cities; Lemi Kura (the 11th, from 2020) is not split out yet. Models are not to scale.</p>`;
+    <p class="note">Borders, streets, rivers and rail: © OpenStreetMap contributors. OSM still shows 10 sub-cities; Lemi Kura (the 11th, from 2020) is not split out yet. Models are drawn big, like a souvenir map. Where they crowd, they are nudged apart and a pin line shows the real spot.</p>`;
 }
 function lmItem(l, sub) {
   return `<li><button data-lm="${l.i}"><i class="dot" style="background:${CATEGORIES[l.cat].color}"></i><span>${l.name}${l.model ? ' <em class="m3d">3D</em>' : ''}<small>${sub}</small></span></button></li>`;
 }
 function renderRegion(c) {
   const lms = landmarks.filter((l) => l.cell === c);
-  detail.innerHTML = `
+  detail.innerHTML = CLOSE + `
     <div class="bar" style="background:${c.color}"></div>
     <div class="kicker">Sub-city</div>
     <h2>${c.name}</h2>
@@ -659,7 +730,7 @@ function renderRegion(c) {
 function renderLandmark(l) {
   const c = l.cell, cat = CATEGORIES[l.cat];
   const near = landmarks.filter((o) => o !== l).map((o) => ({ o, d: Math.hypot(o.xz[0] - l.xz[0], o.xz[1] - l.xz[1]) })).sort((a, b) => a.d - b.d).slice(0, 3);
-  detail.innerHTML = `
+  detail.innerHTML = CLOSE + `
     <div class="bar" style="background:${cat.color}"></div>
     <div class="kicker"><i class="dot" style="background:${cat.color}"></i> ${cat.label}</div>
     <h2>${l.name}</h2>
@@ -670,7 +741,15 @@ function renderLandmark(l) {
     <ul class="lm-list">${near.map(({ o, d }) => lmItem(o, `${d.toFixed(1)} km away · ${o.cell.name}`)).join('')}</ul>
     <p class="hint"><button class="link" data-region="${c.id}">← Back to ${c.name}</button></p>`;
 }
+const guideBtn = document.getElementById('btn-guide');
+function showDetail(on) {
+  detail.classList.toggle('min', !on);
+  guideBtn.classList.toggle('on', on);
+}
+guideBtn.addEventListener('click', () => showDetail(detail.classList.contains('min')));
+showDetail(innerWidth > 1400);
 detail.addEventListener('click', (e) => {
+  if (e.target.closest('.close')) return showDetail(false);
   const b = e.target.closest('[data-lm],[data-region]');
   if (!b) return;
   stopTour();
@@ -679,22 +758,24 @@ detail.addEventListener('click', (e) => {
 });
 
 function selectRegion(c, opts = {}) {
+  if (c) showDetail(true);
   state.region = c;
   state.landmark = null;
   if (!c) { renderIntro(); overview(opts.ms); }
   else {
     renderRegion(c);
-    const d = Math.min(40, Math.max(11, Math.sqrt(c.area) * 3));
+    const d = Math.min(56, Math.max(24, Math.sqrt(c.area) * 4.5));
     flyTo(new THREE.Vector3(c.labelAt[0], 0, c.labelAt[1]), d, 0.78, opts.azimuth ?? controls.getAzimuthalAngle(), opts.ms);
   }
   applyLook();
 }
 function selectLandmark(l) {
+  showDetail(true);
   state.region = l.cell;
   state.landmark = l;
   if (!state.cats.has(l.cat)) { state.cats.add(l.cat); renderLegend(); }
   renderLandmark(l);
-  flyTo(new THREE.Vector3(l.xz[0], l.top * 0.35, l.xz[1]), l.model === 'airport' ? 7 : l.model ? 4.2 : 5, 0.95);
+  flyTo(new THREE.Vector3(l.pos[0], l.top * 0.35, l.pos[1]), l.model === 'airport' ? 18 : l.model ? 10 : 8, 0.9);
   applyLook();
 }
 
@@ -758,7 +839,7 @@ document.getElementById('meta').textContent = `${cells.length} sub-cities · ${l
 
 // toolbar
 document.getElementById('btn-overview').addEventListener('click', () => { stopTour(); selectRegion(null); });
-document.querySelectorAll('#toolbar .toggle').forEach((b) => b.addEventListener('click', () => {
+document.querySelectorAll('#toolbar .toggle[data-layer]').forEach((b) => b.addEventListener('click', () => {
   b.classList.toggle('on');
   layers[b.dataset.layer].visible = b.classList.contains('on');
 }));
@@ -846,7 +927,7 @@ function placeLabels(camDist) {
     const lbl = l.label;
     const hot = state.hoverLm === l || state.landmark === l;
     const mine = state.region === l.cell;
-    const show = l.obj.visible && l.obj.parent.visible && (hot || mine || camDist < 6.5 || (l.model && camDist < 34));
+    const show = l.obj.visible && l.obj.parent.visible && (hot || mine || l.model || (camDist < 16 && l.cat !== 'area'));
     if (!show) { lbl.el.classList.add('hide'); continue; }
     if (!lbl.w) { lbl.el.classList.remove('hide'); lbl.w = lbl.el.offsetWidth; lbl.h = lbl.el.offsetHeight; }
     v.copy(lbl.world).project(camera);
@@ -872,12 +953,10 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// Start close over the old centre (Piazza to Meskel Square), like a photo of the print.
+// Start on the whole print, like the photo of a framed map.
 controls.target.copy(OVERVIEW.target);
 camera.position.set(OVERVIEW.target.x - 40, 120, OVERVIEW.target.z + 90);
-{
-  flyTo(new THREE.Vector3(MESKEL.xz[0] - 0.8, 0, MESKEL.xz[1] - 1.3), 9, 0.98, -0.35, 3000);
-}
+overview(2600);
 renderIntro();
 applyLook();
 
@@ -908,19 +987,19 @@ function frame(now) {
       if (m.s > m.path.len) { m.s = m.path.len; m.dir = -1; }
       if (m.s < 0) { m.s = 0; m.dir = 1; }
       sample(m.path, m.s, tmp);
-      sideV.set(-tmp.dir.z, 0, tmp.dir.x).normalize().multiplyScalar(-0.025 * m.dir); // keep right
+      sideV.set(-tmp.dir.z, 0, tmp.dir.x).normalize().multiplyScalar(-0.022 * VEH * m.dir); // keep right
       m.obj.position.copy(tmp.pos).add(sideV);
       m.obj.rotation.y = Math.atan2(-tmp.dir.z * m.dir, tmp.dir.x * m.dir);
     }
     const a = now * 0.00012;
-    plane.position.set(airport.xz[0] + Math.cos(a) * 3.2, 1.6 + Math.sin(a * 2) * 0.2, airport.xz[1] + Math.sin(a) * 2.2);
-    const vx = -Math.sin(a) * 3.2, vz = Math.cos(a) * 2.2;
+    plane.position.set(airport.pos[0] + Math.cos(a) * 6, 3.2 + Math.sin(a * 2) * 0.4, airport.pos[1] + Math.sin(a) * 4.2);
+    const vx = -Math.sin(a) * 6, vz = Math.cos(a) * 4.2;
     plane.rotation.set(0, Math.atan2(-vz, vx), 0);
     plane.rotateX(-0.25);
   }
   for (const p of puffs) {
     const t = (now * 0.00025 + p.phase) % 1;
-    p.m.position.set(p.base.x + t * 0.25, p.base.y + t * 0.5, p.base.z - t * 0.1);
+    p.m.position.set(p.base.x + t * 0.7, p.base.y + t * 1.4, p.base.z - t * 0.3);
     p.m.scale.setScalar(0.6 + t * 2.2);
     p.m.material.opacity = 0.7 * (1 - t);
   }

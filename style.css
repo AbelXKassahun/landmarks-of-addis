@@ -171,3 +171,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 #vignette { z-index: 1; }
 #labels { z-index: 2; }
 .panel, #compass { z-index: 3; }
+
+/* side card can be hidden, so the map is free */
+#detail.min { display: none; }
+#detail .close { position: sticky; top: 0; float: right; margin: -8px -8px 0 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(0,0,0,0.06); font-size: 18px; line-height: 1; z-index: 1; }
+#detail .close:hover { background: rgba(0,0,0,0.12); }

@@ -5,8 +5,10 @@ miniature landmark models on it. Built to give a mental picture of the city,
 sub-city by sub-city.
 
 - Real sub-city borders, streets, rivers and rail from OpenStreetMap.
-- 21 miniature models: Meskel Square, Piazza + St. George's, Holy Trinity,
-  Merkato + Anwar Mosque, AU HQ, Commercial Bank tower, the airport, Entoto Maryam…
+- 29 big miniature models spread over all 10 sub-cities: Meskel Square, Piazza +
+  St. George's, Holy Trinity, Merkato + Anwar Mosque, AU HQ, Commercial Bank tower,
+  the airport, Entoto Maryam, Megenagna, Autobus Tera, Kaliti depot, Akaki town…
+- Opens on the whole framed print. Neighbourhood names are printed on the paper.
 - Blue-and-white minibuses, bajajs (outer areas only), light-rail trains, a plane.
 - Click a sub-city, a model, or a place badge for a card. "Tour" flies through all 10.
 
@@ -37,6 +39,7 @@ Then open http://localhost:4420. three.js and the fonts load from a CDN, so it n
 ## Honest limits
 
 - OSM still has 10 sub-cities. Lemi Kura (the 11th, from 2020) is not split out yet, so its area shows as part of Bole and Yeka.
-- Models are not to scale. A few are nudged up to ~150 m so they don't sit on each other.
+- Models are drawn about 3x too big, like a souvenir map. In the crowded centre they
+  are pushed apart (up to ~2.5 km); a pin line points to each real spot.
 - Some place positions are my best guess (AU HQ, Africa Hall, Kaliti, Akaki, Lafto, Mekanisa, Saris…). The rest were checked against OSM.
 - Map data © OpenStreetMap contributors, ODbL.

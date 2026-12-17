@@ -419,6 +419,130 @@ const BUILDERS = {
     cyl(g, 0.014, 0.014, 0.06, 10, MAT.dark, -0.1, 0.045, 0.05).rotation.z = Math.PI / 2;
     box(g, 0.025, 0.03, 0.025, MAT.red, -0.06, 0.035, 0.05);
   },
+
+  // National Museum: long low cream building with a column front, Lucy on a plinth.
+  museum(g, rand) {
+    plot(g, 0.5, 0.4, MAT.grass);
+    box(g, 0.32, 0.07, 0.14, MAT.cream, 0, 0.03, -0.06);
+    box(g, 0.34, 0.012, 0.16, MAT.stone, 0, 0.1, -0.06);
+    for (let i = 0; i < 7; i++) cyl(g, 0.007, 0.007, 0.06, 8, MAT.white, -0.15 + i * 0.05, 0.03, 0.025);
+    box(g, 0.34, 0.01, 0.03, MAT.stone, 0, 0.09, 0.025);
+    box(g, 0.03, 0.03, 0.03, MAT.stone, 0, 0.03, 0.12);
+    cyl(g, 0.007, 0.009, 0.04, 8, MAT.bronze, 0, 0.06, 0.12);
+    ball(g, 0.008, MAT.bronze, 0, 0.105, 0.12);
+    trees(g, 12, 0.46, 0.36, 1, (x, z) => z < 0.05 || Math.abs(x) < 0.05, false, rand);
+  },
+
+  // Millennium Hall: a huge round-roofed expo hall with a car park.
+  hall(g) {
+    plot(g, 0.56, 0.42, MAT.paving);
+    box(g, 0.38, 0.05, 0.22, MAT.white, 0, 0.03, -0.06);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.38, 24, 1, false, 0, Math.PI), MAT.tin);
+    roof.rotation.z = Math.PI / 2;
+    roof.rotation.y = Math.PI / 2;
+    add(g, roof, 0, 0.08, -0.06).scale.set(1, 1, 0.5);
+    box(g, 0.08, 0.06, 0.03, MAT.blue, 0, 0.03, 0.065);
+    const cars = [MAT.red, MAT.white, MAT.blue, MAT.yellow, MAT.dark];
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 9; c++) {
+      if ((r * 9 + c) % 3 === 1) continue;
+      box(g, 0.022, 0.012, 0.012, cars[(r * 7 + c) % 5], -0.2 + c * 0.05, 0.03, 0.12 + r * 0.04);
+    }
+  },
+
+  // Autobus Tera: the long-distance bus station, a long shed and rows of coaches.
+  busstation(g) {
+    plot(g, 0.56, 0.42, MAT.paving);
+    box(g, 0.46, 0.05, 0.06, MAT.cream, 0, 0.03, -0.15);
+    gable(g, 0.47, 0.025, 0.07, MAT.rust, 0, 0.08, -0.15);
+    const coach = [MAT.yellow, MAT.white, MAT.blue, MAT.red];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) {
+      if ((r + c) % 5 === 3) continue;
+      const x = -0.2 + c * 0.057, z = -0.06 + r * 0.09;
+      box(g, 0.04, 0.03, 0.075, coach[(r * 3 + c) % 4], x, 0.03, z);
+      box(g, 0.041, 0.008, 0.076, std('#3a4a5a'), x, 0.05, z);
+    }
+  },
+
+  // Megenagna: the big roundabout, with towers around it and buses on the ring.
+  junction(g, rand) {
+    disc(g, 0.27, 0.03, MAT.paving, 0, 0, 0, 48);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.15, 48).rotateX(-Math.PI / 2), MAT.asphalt);
+    add(g, ring, 0, 0.031, 0);
+    disc(g, 0.08, 0.035, MAT.grass, 0, 0, 0);
+    tree(g, 0, 0, 1.4, 0.035);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.3;
+      box(g, 0.32, 0.004, 0.06, MAT.asphalt, Math.cos(a) * 0.15, 0.03, Math.sin(a) * 0.15).rotation.y = -a;
+    }
+    const towers = [TOWER.blue, TOWER.teal, TOWER.cream, TOWER.white];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.3 + Math.PI / 4;
+      const h = 0.12 + rand() * 0.12;
+      box(g, 0.06, h, 0.06, towers[i](), Math.cos(a) * 0.21, 0.03, Math.sin(a) * 0.21);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const b = box(g, 0.03, 0.016, 0.014, i % 2 ? MAT.blue : MAT.white, Math.cos(a) * 0.115, 0.034, Math.sin(a) * 0.115);
+      b.rotation.y = -a + Math.PI / 2;
+    }
+  },
+
+  // A local market (Shola): tin-roof stalls and coloured tarps, no mosque.
+  market(g, rand) {
+    plot(g, 0.5, 0.4, MAT.paving);
+    const tarps = [MAT.blue, MAT.red, MAT.yellow, MAT.green];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+      const x = -0.19 + c * 0.075, z = -0.13 + r * 0.085;
+      const h = 0.022 + rand() * 0.015;
+      box(g, 0.06, h, 0.06, rand() < 0.5 ? MAT.cream : MAT.concrete, x, 0.03, z);
+      gable(g, 0.066, 0.014, 0.066, rand() < 0.3 ? tarps[Math.floor(rand() * 4)] : rand() < 0.5 ? MAT.rust : MAT.tin, x, 0.03 + h, z);
+    }
+  },
+
+  // French Legation: an old stone house with a red tin roof in big trees.
+  legation(g, rand) {
+    plot(g, 0.48, 0.4, MAT.grass);
+    box(g, 0.18, 0.06, 0.1, MAT.stone, 0, 0.03, 0);
+    gable(g, 0.2, 0.05, 0.12, MAT.red, 0, 0.09, 0);
+    box(g, 0.18, 0.004, 0.03, MAT.white, 0, 0.06, 0.065);
+    for (let i = 0; i < 5; i++) cyl(g, 0.004, 0.004, 0.03, 6, MAT.white, -0.08 + i * 0.04, 0.03, 0.078);
+    flag(g, 0.14, 0.1, ['#1f3f99', '#f4f4f4', '#d23a33']);
+    trees(g, 24, 0.44, 0.36, 1.2, (x, z) => Math.abs(x) < 0.15 && Math.abs(z) < 0.11, true, rand);
+  },
+
+  // Kaliti: the light-rail depot at the south end, with trains in the shed.
+  depot(g) {
+    plot(g, 0.56, 0.4, MAT.concrete);
+    for (let i = 0; i < 4; i++) {
+      const z = -0.12 + i * 0.07;
+      box(g, 0.5, 0.004, 0.03, MAT.sand, 0, 0.03, z);
+      for (let k = 0; k < 2; k++) {
+        const x = -0.18 + k * 0.17 + (i % 2) * 0.08;
+        box(g, 0.085, 0.032, 0.03, MAT.mint, x, 0.034, z);
+        box(g, 0.086, 0.01, 0.031, MAT.green, x, 0.042, z);
+      }
+    }
+    box(g, 0.2, 0.07, 0.3, std('#c7ccd1'), 0.16, 0.03, -0.015);
+    gable(g, 0.2, 0.04, 0.3, MAT.blue, 0.16, 0.1, -0.015).rotation.y = 0;
+    for (let i = 0; i < 3; i++) box(g, 0.07, 0.03, 0.025, i % 2 ? MAT.yellow : MAT.red, -0.18 + i * 0.09, 0.03, 0.16);
+  },
+
+  // Akaki: an old small town, tin-roof houses round a church, eucalyptus around.
+  town(g, rand) {
+    plot(g, 0.5, 0.42, MAT.lawn);
+    for (let i = 0; i < 18; i++) {
+      const a = rand() * Math.PI * 2, d = 0.07 + rand() * 0.13;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8;
+      const w = 0.04 + rand() * 0.02, h = 0.02 + rand() * 0.015;
+      const b = box(g, w, h, 0.035, rand() < 0.5 ? MAT.cream : MAT.sand, x, 0.03, z);
+      b.rotation.y = rand() * 0.6;
+      gable(g, w + 0.006, 0.014, 0.04, rand() < 0.6 ? MAT.rust : MAT.tin, x, 0.03 + h, z).rotation.y = b.rotation.y;
+    }
+    cyl(g, 0.04, 0.04, 0.05, 8, MAT.cream, 0, 0.03, 0);
+    add(g, new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.04, 8), MAT.terracotta), 0, 0.1, 0);
+    cross(g, 0, 0.12, 0, 1);
+    trees(g, 14, 0.48, 0.4, 1.1, (x, z) => Math.hypot(x, z / 0.8) < 0.22, true, rand);
+  },
 };
 
 function plane(g, x, z, s, rot) {
