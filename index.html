@@ -6,7 +6,7 @@
   <title>Addis Landmark</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -35,7 +35,7 @@
     <ul id="results" hidden></ul>
     <h2 class="section">Sub-cities</h2>
     <ul id="regions"></ul>
-    <h2 class="section">Landmark types</h2>
+    <h2 class="section">Place types</h2>
     <ul id="legend"></ul>
   </aside>
 
@@ -45,10 +45,11 @@
     <button id="btn-overview" title="Back to the whole city (Esc)">Overview</button>
     <button id="btn-tour" class="primary">▶ Tour</button>
     <span class="sep"></span>
-    <button class="toggle on" data-layer="roads"><i style="background:#ffd166"></i>Roads</button>
-    <button class="toggle on" data-layer="rail"><i style="background:#06d6a0"></i>Light rail</button>
-    <button class="toggle on" data-layer="buildings"><i style="background:#e9e4da"></i>Buildings</button>
-    <button class="toggle on" data-layer="landmarks"><i style="background:#c9a227"></i>Landmarks</button>
+    <button class="toggle on" data-layer="colours"><i style="background:#e07a5f"></i>Colours</button>
+    <button class="toggle on" data-layer="streets"><i style="background:#a7a2b8"></i>Streets</button>
+    <button class="toggle on" data-layer="models"><i style="background:#d8c9ae"></i>Models</button>
+    <button class="toggle on" data-layer="vehicles"><i style="background:#2f6fb3"></i>Traffic</button>
+    <button class="toggle on" data-layer="places"><i style="background:#c9a227"></i>Places</button>
   </nav>
 
   <button id="compass" title="Face north">
@@ -62,7 +63,8 @@
     </svg>
   </button>
 
-  <div id="loading">Drawing the city…</div>
+  <div id="loading">Printing the map…</div>
+  <div id="vignette"></div>
 
   <script type="module" src="src/main.js"></script>
 </body>
