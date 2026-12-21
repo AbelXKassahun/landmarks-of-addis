@@ -89,10 +89,11 @@ export const LANDMARKS = [
   { name: 'National Museum', at: [9.0380, 38.7619], cat: 'culture', model: 'museum', line: 'Home of "Lucy", the 3.2-million-year-old fossil.' },
   { name: 'Unity Park', at: [9.0245, 38.7630], cat: 'nature', model: 'palace', line: 'Old palace grounds, now a park, zoo and museum.' },
 
-  { name: 'Merkato', at: [9.0320, 38.7390], cat: 'market', model: 'merkato', line: 'Huge open-air market. If it exists, it is sold here.' },
+  { name: 'Merkato', at: [9.0320, 38.7390], cat: 'market', model: 'merkato', scale: 0.86, line: 'Huge open-air market. If it exists, it is sold here.' },
   { name: 'Grand Anwar Mosque', at: [9.0328, 38.7408], cat: 'faith', noBadge: true, line: 'The city\'s largest mosque, inside Merkato.' },
   { name: 'Autobus Tera', at: [9.0385, 38.7270], cat: 'transit', model: 'busstation', line: 'The old main long-distance bus station.' },
 
+  { name: 'Tiglachin Monument', at: [9.0202, 38.7513], cat: 'culture', model: 'tiglachin', line: 'Tall stone needle with a red star on Churchill Avenue, from the Derg years.' },
   { name: 'Black Lion Hospital', at: [9.0203, 38.7502], cat: 'civic', line: 'Tikur Anbessa, the country\'s main teaching hospital.' },
   { name: 'African Union HQ', at: [9.0045, 38.7385], cat: 'civic', model: 'au', line: 'Headquarters of the African Union.' },
   { name: 'Commercial Bank HQ', at: [9.0172, 38.7535], cat: 'civic', model: 'cbe', line: 'The tallest tower in Ethiopia.' },
@@ -104,7 +105,7 @@ export const LANDMARKS = [
   { name: 'Kazanchis', at: [9.0165, 38.7725], cat: 'area', model: 'skyline', line: 'Offices, UN agencies and hotels.' },
   { name: 'La Gare', at: [9.0095, 38.7532], cat: 'transit', model: 'lagare', line: 'Old French-built railway station at the end of Churchill Ave.' },
 
-  { name: 'Bole International Airport', at: [8.9792, 38.7966], cat: 'transit', model: 'airport', rot: 20, scale: 0.6, line: 'Main airport and Ethiopian Airlines hub.' },
+  { name: 'Bole International Airport', at: [8.9792, 38.7966], cat: 'transit', model: 'airport', rot: 20, scale: 0.85, line: 'Main airport and Ethiopian Airlines hub.' },
   { name: 'Bole Medhane Alem', at: [8.9946, 38.7838], cat: 'faith', model: 'medhanealem', line: 'One of the largest churches in Ethiopia.' },
   { name: 'Edna Mall', at: [8.9971, 38.7866], cat: 'area', line: 'Mall and cinema on Bole Road. A common meeting point.' },
   { name: 'Millennium Hall', at: [8.9895, 38.7880], cat: 'civic', model: 'hall', line: 'Huge hall for expos and concerts.' },

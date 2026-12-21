@@ -19,7 +19,7 @@
 </head>
 <body>
   <canvas id="scene"></canvas>
-  <div id="labels"></div>
+  <div id="tag" class="hide"></div>
   <div id="tip" hidden></div>
 
   <aside id="side" class="panel">
@@ -29,27 +29,30 @@
       <p class="am">አዲስ አበባ</p>
       <p class="meta" id="meta"></p>
     </header>
-    <label class="search">
-      <input id="search" type="search" placeholder="Find a place…" autocomplete="off" />
-    </label>
+    <div class="find">
+      <label class="search"><input id="search" type="search" placeholder="Find a place…" autocomplete="off" /></label>
+      <button id="btn-side">Browse</button>
+    </div>
     <ul id="results" hidden></ul>
+    <div id="browse">
     <h2 class="section">Sub-cities</h2>
     <ul id="regions"></ul>
     <h2 class="section">Place types</h2>
     <ul id="legend"></ul>
+    </div>
   </aside>
 
   <aside id="detail" class="panel"></aside>
 
   <nav id="toolbar" class="panel">
-    <button id="btn-overview" title="Back to the whole city (Esc)">Overview</button>
+    <button id="btn-overview" title="Back to the first view (Esc)">Home</button>
+    <button id="btn-whole" title="See the full framed map">Whole map</button>
     <button id="btn-tour" class="primary">▶ Tour</button>
     <button id="btn-guide" class="toggle" title="Show or hide the side card"><i style="background:#3a3b3f"></i>Guide</button>
     <span class="sep"></span>
-    <button class="toggle on" data-layer="colours"><i style="background:#e07a5f"></i>Colours</button>
+    <button class="toggle" data-layer="colours"><i style="background:#e07a5f"></i>Colours</button>
     <button class="toggle on" data-layer="streets"><i style="background:#a7a2b8"></i>Streets</button>
     <button class="toggle on" data-layer="models"><i style="background:#d8c9ae"></i>Models</button>
-    <button class="toggle on" data-layer="vehicles"><i style="background:#2f6fb3"></i>Traffic</button>
     <button class="toggle on" data-layer="places"><i style="background:#c9a227"></i>Places</button>
   </nav>
 
@@ -65,7 +68,6 @@
   </button>
 
   <div id="loading">Printing the map…</div>
-  <div id="vignette"></div>
 
   <script type="module" src="src/main.js"></script>
 </body>
