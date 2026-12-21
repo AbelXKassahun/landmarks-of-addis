@@ -1,14 +1,15 @@
 # Addis Landmark
 
 A 3D map of Addis Ababa, made to look like a framed paper print with detailed
-miniature landmarks standing on it. Built to give a mental picture of the city,
+miniature landmarks you can open. Built to give a mental picture of the city,
 sub-city by sub-city.
 
 - The print is flat: real streets, city blocks, building outlines, rivers and rail from OpenStreetMap.
-- Only the landmarks are 3D: 30 models over all 10 sub-cities (Meskel Square, Piazza + St. George's,
-  Holy Trinity, Merkato + Anwar Mosque, AU HQ, Commercial Bank tower, Tiglachin, the airport, Entoto Maryam…).
+- 30 landmarks have a round enamel marker with a picture sign. Its needle stands on the real spot.
+- Click a marker (or its name) and that landmark rises as a detailed 3D model. Only one is open at a time,
+  so the map stays clear. Click elsewhere, press Home or Esc, and it goes away.
 - The Ring Road and highways are a thin raised strip of asphalt.
-- Click a sub-city, a model or a dot for a card. "Tour" flies through all 10 sub-cities.
+- Click a sub-city, a marker or a dot for a card. Names that do not fit show up as you zoom in. "Tour" flies through all 10 sub-cities.
 - When the view is still, the picture sharpens for a second or two: 72 frames with slightly
   different light are averaged into soft shadows. Then drawing stops, so an idle page costs nothing.
 
@@ -24,9 +25,10 @@ Then open http://localhost:4420. three.js and the fonts load from a CDN, so it n
 
 - `src/data.js` — sub-city write-ups, places, which places get a model
 - `src/models.js` — the 30 landmark models
+- `src/pins.js` — the round markers and their signs
 - `src/kit.js` — the building parts they are made from (walls, domes, roofs, trees, towers…)
 - `src/textures.js` — wood, plaster, stone, tile, glass and grass, all drawn in code
-- `src/scene.js` — the frame, the paper, the print, and where each model stands
+- `src/scene.js` — the frame, the paper, and the print
 - `src/view.js` — light, soft shadows, lens, colour
 - `src/main.js` — camera moves, cards, search, tour, clicks
 - `src/geo.js` — lat/lon → km, polygon helpers
@@ -45,8 +47,8 @@ Then open http://localhost:4420. three.js and the fonts load from a CDN, so it n
 ## Honest limits
 
 - OSM still has 10 sub-cities. Lemi Kura (the 11th, from 2020) is not split out yet, so its area shows as part of Bole and Yeka.
-- Models are drawn far bigger than real life, like a souvenir map. In the crowded centre they are
-  moved apart (up to 1.8 km). A thin printed line leads to the real spot when the model does not cover it.
+- Models are drawn far bigger than real life, like a souvenir map. They stand on the real spot.
+- In the crowded centre the round badges lean apart. The needle tips do not move.
 - Models were shaped from photos where good free ones exist. AU HQ, Africa Hall, Unity Park, AAU and
   Kazanchis had none, so those are from general knowledge.
 - Building outlines only cover what OSM has mapped, so some areas look emptier than they are.

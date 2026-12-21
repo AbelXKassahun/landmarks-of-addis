@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { SUBCITIES, LANDMARKS, CATEGORIES } from './data.js';
+import { SUBCITIES, LANDMARKS } from './data.js';
 import { project, pointInPoly, area, distToPoly, bbox, labelPoint } from './geo.js';
 import { buildModel } from './models.js';
 import { plaster, oak, speckle, surfaces, rng } from './textures.js';
 import { paperMaterial } from './view.js';
+import { makePins, BADGE } from './pins.js';
 
-export const MODEL_SCALE = 3.15;
+export const MODEL_SCALE = 2.3;
 const INK = '#4a4650';
 
 // ---------- load data + fonts ----------
@@ -72,74 +73,33 @@ export const landmarks = LANDMARKS.map((l, i) => {
   return { ...l, i, xz, cell: cells.find((c) => pointInPoly(xz, c.ring)) };
 });
 export const models = landmarks.filter((l) => l.model);
-const NAME = 0.24; // size of the printed names, in km
 const probe = document.createElement('canvas').getContext('2d');
-// break a long name in two when it is wider than its model
-function twoLines(text, km, max) {
-  probe.font = '700 72px Montserrat';
-  if ((probe.measureText(text).width / 72) * km <= max || !text.includes(' ')) return [text];
-  const w = text.split(' '); let best = null;
-  for (let i = 1; i < w.length; i++) {
-    const p = [w.slice(0, i).join(' '), w.slice(i).join(' ')], long = Math.max(p[0].length, p[1].length);
-    if (!best || long < best.long) best = { long, p };
-  }
-  return best.p;
+for (const l of landmarks) if (l.noBadge) { // drawn inside another landmark's model
+  l.host = models.reduce((p, o) => (Math.hypot(o.xz[0] - l.xz[0], o.xz[1] - l.xz[1]) < Math.hypot(p.xz[0] - l.xz[0], p.xz[1] - l.xz[1]) ? o : p));
 }
-for (const l of models) {
-  const g = l.obj = buildModel(l.model, l.i * 7919 + 13);
-  g.scale.setScalar(MODEL_SCALE * (l.scale ?? 1));
-  g.rotation.y = ((l.rot ?? 0) * Math.PI) / 180;
-  const b = new THREE.Box3().setFromObject(g);
-  l.top = b.max.y; l.hx = Math.max(b.max.x, -b.min.x); l.hz = Math.max(b.max.z, -b.min.z);
-  l.label = twoLines(l.name, NAME, l.hx * 2 + 0.3);
-  l.room = 0.1 + l.label.length * NAME * 1.12;
-  l.pos = [...l.xz];
-}
-// Models are drawn far bigger than real life, so in the centre they would sit on
-// each other. Push them apart, but keep pulling each one back to its real spot.
-// Tries 160 slightly different starts and keeps the one that moves things the least.
-{
-  const n = models.length, best = { cost: Infinity, p: null }, jit = rng(5);
-  const HX = models.map((l) => l.hx + 0.07), HZ = models.map((l) => l.hz), ROOM = models.map((l) => l.room), X = models.map((l) => l.xz[0]), Z = models.map((l) => l.xz[1]);
-  for (let t = 0; t < 160; t++) {
-    const px = X.map((x) => x + (jit() - 0.5) * 1.8), pz = Z.map((z) => z + (jit() - 0.5) * 1.8);
-    for (let it = 0; it < 520; it++) {
-      let hit = false;
-      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-        const dx = px[j] - px[i], ox = HX[i] + HX[j] - Math.abs(dx);
-        if (ox <= 0) continue;
-        const dz = pz[j] - pz[i], oz = HZ[i] + HZ[j] + ROOM[dz > 0 ? i : j] - Math.abs(dz);
-        if (oz <= 0) continue;
-        hit = true;
-        if (ox < oz) { const q = (dx < 0 ? -1 : 1) * ox * 0.5; px[i] -= q; px[j] += q; } else { const q = (dz < 0 ? -1 : 1) * oz * 0.5; pz[i] -= q; pz[j] += q; }
-      }
-      if (it > 400) { if (!hit) break; continue; } // the last rounds only push
-      for (let i = 0; i < n; i++) { px[i] += (X[i] - px[i]) * 0.04; pz[i] += (Z[i] - pz[i]) * 0.04; }
-    }
-    let cost = 0;
-    for (let i = 0; i < n; i++) cost += ((px[i] - X[i]) ** 2 + (pz[i] - Z[i]) ** 2) ** 1.5;
-    if (cost < best.cost) Object.assign(best, { cost, p: px.map((x, i) => [x, pz[i]]) });
+// Models are only made when someone opens them. They stand on their real spot.
+export function modelOf(l) {
+  const h = l.host ?? l;
+  if (!h.model) return null;
+  if (!h.obj) {
+    const g = h.obj = new THREE.Group(), m = buildModel(h.model, h.i * 7919 + 13);
+    h.size = MODEL_SCALE * (h.scale ?? 1);
+    m.scale.setScalar(h.size);
+    m.rotation.y = ((h.rot ?? 0) * Math.PI) / 180;
+    g.add(m);
+    const b = new THREE.Box3().setFromObject(g);
+    h.top = b.max.y; h.hx = Math.max(b.max.x, -b.min.x); h.hz = Math.max(b.max.z, -b.min.z);
+    g.position.set(h.xz[0], 0.012, h.xz[1]);
+    g.visible = false;
+    layers.models.add(g);
   }
-  models.forEach((l, i) => { l.pos = best.p[i]; });
-}
-export const overlaps = [];
-models.forEach((a, i) => models.slice(i + 1).forEach((b) => {
-  if (Math.abs(a.pos[0] - b.pos[0]) < a.hx + b.hx - 0.02 && Math.abs(a.pos[1] - b.pos[1]) < a.hz + b.hz - 0.02) overlaps.push(`${a.name} / ${b.name}`);
-}));
-if (overlaps.length) console.warn('models overlap:', overlaps.join(', '));
-const underModel = (x, z, pad = 0.05) => models.find((m) => Math.abs(x - m.pos[0]) < m.hx + pad && Math.abs(z - m.pos[1]) < m.hz + pad);
-for (const l of landmarks) if (!l.pos) {
-  l.pos = l.xz; l.top = 0.05;
-  if (l.noBadge) { // drawn inside another model, so it moves with it
-    const m = models.reduce((p, o) => (Math.hypot(o.xz[0] - l.xz[0], o.xz[1] - l.xz[1]) < Math.hypot(p.xz[0] - l.xz[0], p.xz[1] - l.xz[1]) ? o : p));
-    l.pos = [m.pos[0] + m.hx * 0.35, m.pos[1] - m.hz * 0.3]; l.top = m.top * 0.7;
-  }
+  return h;
 }
 
 // ---------- scene ----------
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color('#b9b3aa');
-export const layers = { colours: new THREE.Group(), streets: new THREE.Group(), models: new THREE.Group(), places: new THREE.Group() };
+export const layers = { colours: new THREE.Group(), streets: new THREE.Group(), models: new THREE.Group(), pins: new THREE.Group(), places: new THREE.Group() };
 Object.values(layers).forEach((g) => scene.add(g));
 layers.colours.visible = false;
 
@@ -344,7 +304,7 @@ word((g, W) => { // scale bar
 textLine('Map data © OpenStreetMap contributors', 0.27, PAPER.x1 - 4, PAPER.z1 - 0.7, { weight: 600, gap: 0.02, alpha: 0.75 });
 
 // Sub-city names go in the roomiest free spot inside their own border.
-const small = landmarks.filter((l) => !l.model && !l.noBadge).flatMap((l) => [-0.5, 0, 0.5].map((k) => [l.xz[0] + k, l.xz[1] + 0.2]));
+const small = landmarks.filter((l) => !l.host).flatMap((l) => (l.model ? [[l.xz[0], l.xz[1]], [l.xz[0], l.xz[1] - 0.45], [l.xz[0], l.xz[1] - 0.9]] : [-0.5, 0, 0.5].map((k) => [l.xz[0] + k, l.xz[1] + 0.2])));
 const trunk = road.trunk.inside.flatMap((L) => Array.from({ length: L.length / 2 }, (_, i) => [L[i * 2], L[i * 2 + 1]]));
 for (const c of cells) {
   const b = bbox(c.ring), name = c.name.toUpperCase(), full = Math.min(0.82, Math.max(0.42, Math.sqrt(c.area) * 0.085));
@@ -355,12 +315,11 @@ for (const c of cells) {
     for (let i = 1; i < 30; i++) for (let j = 1; j < 30; j++) {
       const x = b.x0 + ((b.x1 - b.x0) * i) / 30, z = b.z0 + ((b.z1 - b.z0) * j) / 30;
       if (![-1, -0.5, 0, 0.5, 1].every((k) => pointInPoly([x + hw * k * 0.96, z], c.ring))) continue;
-      if (models.some((m) => Math.abs(x - m.pos[0]) < m.hx + hw + 0.1 && z + hh > m.pos[1] - m.hz - 0.1 && z - hh * 0.6 < m.pos[1] + m.hz + 0.5)) continue;
       const hits = (ps) => ps.filter(([X, Z]) => Math.abs(X - x) < hw + 0.2 && Z > z - hh * 0.7 && Z < z + hh * 1.7).length;
       const score = Math.min(1.5, distToPoly([x, z], c.ring)) - hits(small) * 1.5 - Math.min(2, hits(trunk) * 0.2);
       if (!spot || score > spot.score) spot = { x, z, size, score };
     }
-    if (spot) break;
+    if (spot?.score > 0.2) break;
   }
   if (!spot) continue;
   const col = '#' + new THREE.Color(c.color).lerp(new THREE.Color('#5a5168'), 0.45).getHexString();
@@ -369,37 +328,25 @@ for (const c of cells) {
 }
 
 // ---------- put the landmarks on the map ----------
-const P = layers.places;
 for (const l of landmarks) {
-  const col = CATEGORIES[l.cat].color;
-  if (l.model) {
-    l.obj.position.set(l.pos[0], 0, l.pos[1]);
-    l.obj.traverse((o) => { o.userData.landmark = l; });
-    layers.models.add(l.obj);
-    l.label.forEach((t, k) => textLine(t, NAME, l.pos[0], l.pos[1] + l.hz + 0.18 + k * NAME * 1.12, { y: 0.049, gap: 0.01, color: '#2f2b36', halo: true, parent: layers.models }));
-    if (!underModel(...l.xz, 0)) { // printed line back to the real spot
-      const [x, z] = l.xz, dx = l.pos[0] - x, dz = l.pos[1] - z, t = Math.min(l.hx / Math.abs(dx || 1e-6), l.hz / Math.abs(dz || 1e-6));
-      print(ribbon([new Float32Array([x, z, x + dx * (1 - Math.min(1, t)), z + dz * (1 - Math.min(1, t))])], 0.03), ink(INK), P);
-      dot(x, z, col);
-    }
-  } else {
-    l.obj = new THREE.Group(); l.obj.position.set(l.pos[0], 0, l.pos[1]); P.add(l.obj);
-    if (l.noBadge || underModel(...l.xz)) continue;
-    if (underModel(l.xz[0], l.xz[1] + 0.35, 0.3)) continue; // no room to print it here, search still finds it
-    dot(...l.xz, col);
-    textLine(l.cat === 'area' ? l.name.toUpperCase() : l.name, 0.23, l.xz[0], l.xz[1] + 0.34, { weight: 700, gap: l.cat === 'area' ? 0.1 : 0.02, alpha: 0.85, parent: P });
-  }
+  if (l.host) continue;
+  l.mark = new THREE.Group();
+  (l.model ? layers.pins : layers.places).add(l.mark);
+  dot(...l.xz, BADGE[l.cat], l.model ? 0.75 : 1, l.mark);
 }
-function dot(x, z, col) {
-  const g = (q) => new THREE.CircleGeometry(q, 28).rotateX(-Math.PI / 2).translate(x, 0, z);
-  print(g(0.15), ink('#fff'), P, 0.0045); print(g(0.105), ink(col), P, 0.0045);
+makePins(models, layers.pins);
+function dot(x, z, col, k, parent) {
+  const g = (q) => new THREE.CircleGeometry(q * k, 28).rotateX(-Math.PI / 2);
+  parent.position.set(x, 0, z);
+  print(g(0.15), ink('#fff'), parent, 0.0045); print(g(0.105), ink(col), parent, 0.0045);
 }
 
-// used while the sky shadow is baked: models throw shadows but are not drawn
+// used while the sky shadow is baked: the frame throws shade but is not drawn
 export function hideForBake() {
   const mats = new Set(Object.values(surfaces()).map((s) => s.mat));
   const flats = [];
+  layers.pins.visible = false;
   scene.traverse((o) => { if (o.isMesh && !mats.has(o.material) && !o.castShadow && o.visible) { flats.push(o); o.visible = false; } else if (o.isMesh) mats.add(o.material); });
   mats.forEach((m) => { m.colorWrite = false; m.depthWrite = false; });
-  return () => { flats.forEach((o) => { o.visible = true; }); mats.forEach((m) => { m.colorWrite = true; m.depthWrite = true; }); };
+  return () => { layers.pins.visible = true; flats.forEach((o) => { o.visible = true; }); mats.forEach((m) => { m.colorWrite = true; m.depthWrite = true; }); };
 }

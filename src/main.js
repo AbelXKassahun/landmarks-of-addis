@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CATEGORIES, MENTAL_MAP } from './data.js';
-import { scene, layers, cells, byId, cellAt, landmarks, models, PAPER, hideForBake } from './scene.js';
+import { scene, layers, cells, byId, cellAt, landmarks, models, modelOf, PAPER, hideForBake } from './scene.js';
+import { HEAD } from './pins.js';
 import { createView } from './view.js';
 
 const loading = document.getElementById('loading');
@@ -16,8 +17,10 @@ controls.maxDistance = 95;
 const view = createView(canvas, scene, camera, controls, PAPER);
 const MESKEL = landmarks.find((l) => l.name === 'Meskel Square');
 
+let moved = true;
+
 // ---------- State + look ----------
-const state = { region: null, landmark: null, hoverRegion: null, hoverLm: null, cats: new Set(Object.keys(CATEGORIES)), tour: null, colours: false };
+const state = { region: null, landmark: null, hoverRegion: null, hoverLm: null, active: null, cats: new Set(Object.keys(CATEGORIES)), tour: null, colours: false };
 function applyLook() {
   for (const c of cells) {
     const sel = state.region === c && !state.landmark, hot = state.hoverRegion === c;
@@ -25,12 +28,21 @@ function applyLook() {
     c.wash.material.opacity = sel ? 0.3 : hot ? 0.17 : 0.2;
     c.outline.visible = sel;
   }
-  for (const l of landmarks) l.obj.visible = state.cats.has(l.cat);
+  const on = state.active;
+  for (const l of landmarks) {
+    if (l.host) continue;
+    // the open model stands where its own marker was, and nothing may poke through it
+    const under = on && Math.abs(l.xz[0] - on.xz[0]) < on.hx + 0.06 && Math.abs(l.xz[1] - on.xz[1]) < on.hz + 0.06;
+    l.shown = state.cats.has(l.cat) && !under;
+    l.mark.visible = l.shown;
+    if (l.pin) l.pin.visible = l.shown;
+  }
+  styleLabels();
   document.querySelectorAll('#regions button').forEach((b) => {
     b.classList.toggle('active', state.region?.id === b.dataset.id);
     b.classList.toggle('hover', state.hoverRegion?.id === b.dataset.id);
   });
-  view.changed();
+  moved = true;
 }
 
 // ---------- Camera flights ----------
@@ -71,11 +83,11 @@ function renderIntro() {
     <div class="kicker">How to picture it</div>
     <h2>Hold the city in your head</h2>
     <ol class="rules">${MENTAL_MAP.map(([t, d]) => `<li><b>${t}</b>${d}</li>`).join('')}</ol>
-    <p class="hint">Click a sub-city or a model, or press <b>Tour</b>. Drag to orbit, right-drag to pan, scroll to zoom.</p>
-    <p class="note">Borders, streets, rivers and rail: © OpenStreetMap contributors. OSM still shows 10 sub-cities; Lemi Kura (the 11th, from 2020) is not split out yet. Models are drawn big, like a souvenir map. Where they crowd, they are nudged apart and a thin printed line leads to the real spot.</p>`;
+    <p class="hint">Click a round marker to see that landmark in 3D. Click the map to open a sub-city, or press <b>Tour</b>. Drag to orbit, right-drag to pan, scroll to zoom.</p>
+    <p class="note">Borders, streets, rivers and rail: © OpenStreetMap contributors. OSM still shows 10 sub-cities; Lemi Kura (the 11th, from 2020) is not split out yet. Each marker's needle stands on the real spot. The 3D models are drawn bigger than real life.</p>`;
 }
 function lmItem(l, sub) {
-  return `<li><button data-lm="${l.i}"><i class="dot" style="background:${CATEGORIES[l.cat].color}"></i><span>${l.name}${l.model ? ' <em class="m3d">3D</em>' : ''}<small>${sub}</small></span></button></li>`;
+  return `<li><button data-lm="${l.i}"><i class="dot" style="background:${CATEGORIES[l.cat].color}"></i><span>${l.name}${l.model || l.host ? ' <em class="m3d">3D</em>' : ''}<small>${sub}</small></span></button></li>`;
 }
 function renderRegion(c) {
   const lms = landmarks.filter((l) => l.cell === c);
@@ -133,32 +145,34 @@ function selectRegion(c, opts = {}) {
   showDetail(!!c);
   state.region = c;
   state.landmark = null;
+  openModel(null);
   if (!c) { renderIntro(); go(opts.view ?? HOME, opts.ms); }
   else {
     renderRegion(c);
     const lms = models.filter((l) => l.cell === c), n = lms.length || 1;
-    const at = lms.length ? [0, 1].map((k) => lms.reduce((a, l) => a + l.pos[k], 0) / n) : c.labelAt;
+    const at = lms.length ? [0, 1].map((k) => lms.reduce((a, l) => a + l.xz[k], 0) / n) : c.labelAt;
     const d = Math.min(46, Math.max(17, Math.sqrt(c.area) * 3.4)) * aspectPull();
     flyTo(new THREE.Vector3(at[0], 0, at[1]), d, 0.86, opts.azimuth ?? controls.getAzimuthalAngle(), opts.ms);
   }
   applyLook();
 }
-// Turn to the side where the fewest tall neighbours stand in the way.
-function clearSide(l, polar) {
-  let best = { cost: Infinity, az: 0.45 };
-  for (let az = -0.8; az <= 0.81; az += 0.1) {
-    const dx = Math.sin(az), dz = Math.cos(az), slope = 1 / Math.tan(polar);
-    let cost = Math.abs(az - 0.45) * 0.25;
-    for (const m of models) {
-      if (m === l) continue;
-      const x = m.pos[0] - l.pos[0], z = m.pos[1] - l.pos[1], along = x * dx + z * dz, off = Math.abs(x * dz - z * dx);
-      if (along <= 0) continue;
-      const cover = l.hx * 0.8 + m.hx * 0.7 - off, high = m.top - along * slope;
-      if (cover > 0 && high > 0) cost += cover * high;
-    }
-    if (cost < best.cost) best = { cost, az };
+// ---------- 3D models: one at a time, only when picked ----------
+const pops = new Map(); // model -> { from, to, t0, ms }
+function openModel(l) {
+  const h = l && modelOf(l), old = state.active;
+  if (h === old) return;
+  const now = performance.now();
+  if (old) pops.set(old, { from: old.obj.scale.x, to: 0, t0: now, ms: 260 });
+  if (h) { h.obj.visible = true; h.obj.scale.setScalar(0.001); pops.set(h, { from: 0.001, to: 1, t0: now + (old ? 200 : 380), ms: 620 }); }
+  state.active = h;
+}
+function animateModels(now) {
+  for (const [h, p] of pops) {
+    const t = Math.min(1, Math.max(0, (now - p.t0) / p.ms));
+    const k = p.to ? 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2 : t * t; // rises with a small overshoot
+    h.obj.scale.setScalar(Math.max(0.001, p.from + (p.to - p.from) * k));
+    if (t >= 1) { pops.delete(h); if (!p.to) h.obj.visible = false; }
   }
-  return best.az;
 }
 function selectLandmark(l) {
   showDetail(true);
@@ -166,7 +180,10 @@ function selectLandmark(l) {
   state.landmark = l;
   if (!state.cats.has(l.cat)) { state.cats.add(l.cat); renderLegend(); }
   renderLandmark(l);
-  flyTo(new THREE.Vector3(l.pos[0], l.top * 0.35, l.pos[1]), (l.model ? 5.2 + Math.max(l.hx, l.hz, l.top) * 2.6 : 9) * aspectPull(), l.model ? 0.98 : 0.9, clearSide(l, 0.98));
+  openModel(l);
+  const h = state.active;
+  if (h) flyTo(new THREE.Vector3(h.xz[0], h.top * 0.36, h.xz[1]), (2.6 + Math.max(h.hx * 1.15, h.hz, h.top) * 2.9) * aspectPull(), 1.0, 0.42);
+  else flyTo(new THREE.Vector3(l.xz[0], 0, l.xz[1]), 9 * aspectPull(), 0.9);
   applyLook();
 }
 
@@ -181,7 +198,7 @@ regionList.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   stopTour();
-  selectRegion(state.region?.id === b.dataset.id ? null : byId[b.dataset.id]);
+  selectRegion(state.region?.id === b.dataset.id && !state.landmark ? null : byId[b.dataset.id]);
 });
 regionList.addEventListener('pointerover', (e) => { const b = e.target.closest('button'); state.hoverRegion = b ? byId[b.dataset.id] : null; applyLook(); });
 regionList.addEventListener('pointerleave', () => { state.hoverRegion = null; applyLook(); });
@@ -226,7 +243,7 @@ results.addEventListener('click', (e) => {
   search.value = '';
   results.hidden = true;
 });
-document.getElementById('meta').textContent = `${cells.length} sub-cities · ${landmarks.length} places · ${landmarks.filter((l) => l.model).length} models`;
+document.getElementById('meta').textContent = `${cells.length} sub-cities · ${landmarks.length} places · ${models.length} in 3D`;
 
 // toolbar
 document.getElementById('btn-overview').addEventListener('click', () => { stopTour(); selectRegion(null); });
@@ -238,7 +255,7 @@ document.querySelectorAll('#toolbar .toggle[data-layer]').forEach((b) => b.addEv
   b.classList.toggle('on');
   const on = b.classList.contains('on');
   if (b.dataset.layer === 'colours') { state.colours = on; applyLook(); } else layers[b.dataset.layer].visible = on;
-  view.changed();
+  moved = true;
 }));
 
 // tour
@@ -282,9 +299,16 @@ function pick(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const vis = models.map((l) => l.obj).filter((g) => g.visible && g.parent.visible);
-  const h = ray.intersectObjects(vis, true)[0];
-  if (h && h.object.userData.landmark) return { lm: h.object.userData.landmark };
+  const x = e.clientX, y = e.clientY;
+  let best = null;
+  for (const l of landmarks) {
+    if (!l.at2d || !l.shown || !layers[l.pin ? 'pins' : 'places'].visible) continue;
+    const d = Math.hypot(x - l.at2d.x, y - l.at2d.y) - l.at2d.r, b = l.at2d.box;
+    const in2 = d < 5 || (b && x > b[0] && x < b[2] && y > b[1] && y < b[3]);
+    if (in2 && (!best || d < best.d)) best = { l, d };
+  }
+  if (best) return { lm: best.l };
+  if (state.active && ray.intersectObject(state.active.obj, true).length) return { lm: state.active };
   if (ray.ray.intersectPlane(ground, hitPoint)) return { cell: cellAt(hitPoint.x, hitPoint.z) };
   return {};
 }
@@ -308,26 +332,84 @@ canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; s
 canvas.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
   const p = pick(e);
-  const near = !p.lm && layers.places.visible && ray.ray.intersectPlane(ground, hitPoint) && landmarks.find((l) => !l.model && !l.noBadge && Math.hypot(l.xz[0] - hitPoint.x, l.xz[1] - hitPoint.z) < 0.32);
-  if (p.lm ?? near) selectLandmark(p.lm ?? near);
+  if (p.lm) selectLandmark(p.lm);
   else if (p.cell) selectRegion(p.cell === state.region && !state.landmark ? null : p.cell);
 });
 canvas.addEventListener('wheel', () => { flight = null; stopTour(); }, { passive: true });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.activeElement !== search) { stopTour(); selectRegion(null); } });
 
-// ---------- Name tag for the picked landmark ----------
+// ---------- Markers and names ----------
+// Names are placed in order of importance. One that has no free room waits until you zoom in.
+const FIRST = ['Meskel Square', 'Bole International Airport', 'Merkato', 'Menelik II Square', 'African Union HQ', 'Entoto Maryam', 'Commercial Bank HQ', 'Holy Trinity Cathedral', 'Bole Medhane Alem', 'Megenagna', 'National Museum', 'Unity Park', 'Kazanchis', 'Addis Ababa Stadium', 'La Gare'];
+const rank = (l) => { const i = FIRST.indexOf(l.name); return i >= 0 ? i : l.model ? 50 : 100; };
+const named = landmarks.filter((l) => !l.host).sort((a, b) => rank(a) - rank(b));
+const names = document.getElementById('names');
+for (const l of named) {
+  const e = l.nameEl = document.createElement('span');
+  e.textContent = l.name; e.className = l.model ? 'big' : 'small';
+  names.append(e);
+}
+const measure = () => { for (const l of named) { l.nw = l.nameEl.offsetWidth; l.nh = l.nameEl.offsetHeight; } };
+measure();
 const tag = document.getElementById('tag'), v = new THREE.Vector3();
-function placeTag() {
+function styleLabels() { for (const l of named) l.nameEl.classList.toggle('hot', state.hoverLm === l); }
+const toScreen = (x, y, z) => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight, v.z]; };
+
+function placePins() {
+  const dist = camera.position.distanceTo(controls.target), s = Math.min(1.5, Math.max(0.25, (dist / 26) ** 0.75));
+  const az = controls.getAzimuthalAngle(), tilt = (Math.PI / 2 - controls.getPolarAngle()) * 0.8;
+  for (const l of models) {
+    const k = s * (state.hoverLm === l ? 1.18 : 1), head = l.pin.userData.head;
+    l.pin.scale.setScalar(k);
+    head.rotation.set(-tilt, az, 0);
+  }
+  for (const l of named) l.mark.scale.set(s, 1, s);
+  return s;
+}
+const panels = ['side', 'detail', 'toolbar', 'compass'].map((id) => document.getElementById(id));
+function placeNames(s) {
+  const used = panels.map((p) => p.getBoundingClientRect()).filter((q) => q.width).map((q) => [q.left - 4, q.top - 4, q.right + 4, q.bottom + 4]);
+  const free = (b) => b[0] > 4 && b[2] < innerWidth - 4 && !used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]);
+  const f = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360);
+  for (const l of named) {
+    l.at2d = null;
+    if (!l.shown || !layers[l.pin ? 'pins' : 'places'].visible) continue;
+    const y = l.pin ? HEAD.y * s : 0, x = l.xz[0] + (l.pin ? l.lean[0] * s : 0), z = l.xz[1] + (l.pin ? l.lean[1] * s : 0);
+    const [sx, sy, sz] = toScreen(x, y, z);
+    if (sz > 1 || sx < -40 || sy < -40 || sx > innerWidth + 40 || sy > innerHeight + 40) continue;
+    const r = ((l.pin ? HEAD.r : 0.13) * s * f) / camera.position.distanceTo(v.set(x, y, z));
+    l.at2d = { x: sx, y: sy, r };
+    if (l.pin) used.push([sx - r, sy - r, sx + r, sy + r]);
+  }
+  if (state.active) { // keep names off the open model
+    const h = state.active, t = toScreen(h.xz[0], h.top, h.xz[1]), b = toScreen(h.xz[0], 0, h.xz[1]), w = (h.hx * 1.15 * f) / camera.position.distanceTo(controls.target);
+    used.push([b[0] - w, t[1] - 34, b[0] + w, b[1] + w * 0.45]);
+  }
+  for (const l of named) {
+    const e = l.nameEl, a = l.at2d;
+    let hit = null;
+    if (a && state.landmark !== l) {
+      const { x, y, r } = a, w = l.nw, h = l.nh, g = 3;
+      const spots = [[x + r + g, y - h / 2], [x - r - g - w, y - h / 2], [x - w / 2, y + r + g - 1], [x - w / 2, y - r - g - h], [x + r * 0.75, y - r - h * 0.4], [x + r * 0.75, y + r - h * 0.6], [x - r * 0.75 - w, y - r - h * 0.4], [x - r * 0.75 - w, y + r - h * 0.6]];
+      if (l.side) spots.unshift(spots[l.side]); // stay on the same side while the map turns
+      for (let i = 0; i < spots.length && !hit; i++) {
+        const [px, py] = spots[i], b = [px, py, px + w, py + h];
+        if (free(b)) { hit = b; l.side = l.side ? (i === 0 ? l.side : i - 1) : i; }
+      }
+    }
+    e.classList.toggle('off', !hit);
+    if (hit) { used.push(hit); a.box = hit; e.style.transform = `translate(${hit[0].toFixed(1)}px, ${hit[1].toFixed(1)}px)`; }
+  }
   const l = state.landmark;
   tag.classList.toggle('hide', !l);
   if (!l) return;
   if (tag.textContent !== l.name) tag.textContent = l.name;
-  v.set(l.pos[0], l.top + 0.25, l.pos[1]).project(camera);
-  tag.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+  const h = state.active, [x, y] = h ? toScreen(h.xz[0], (h.top + 0.12) * h.obj.scale.y, h.xz[1]) : toScreen(l.xz[0], 0.2, l.xz[1]);
+  tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
 }
 
 // ---------- Loop ----------
-addEventListener('resize', view.resize);
+addEventListener('resize', () => { view.resize(); measure(); moved = true; });
 controls.target.copy(HOME.target);
 view.start();
 view.bakeSky(hideForBake);
@@ -340,7 +422,6 @@ go(HOME, 2600);
 renderIntro();
 applyLook();
 
-let moved = true;
 controls.addEventListener('change', () => { moved = true; });
 function frame(now) {
   if (flight) {
@@ -353,9 +434,10 @@ function frame(now) {
   controls.target.x = Math.min(PAPER.x1, Math.max(PAPER.x0, controls.target.x));
   controls.target.z = Math.min(PAPER.z1, Math.max(PAPER.z0, controls.target.z));
   controls.update();
+  if (pops.size) { animateModels(now); moved = true; }
+  if (moved) { camera.updateMatrixWorld(); placeNames(placePins()); }
   const working = view.frame(now, moved);
   if (moved) { needle.setAttribute('transform', `rotate(${(controls.getAzimuthalAngle() * 180) / Math.PI} 32 32)`); }
-  placeTag();
   moved = false;
   document.documentElement.dataset.ready = working ? '' : 'yes';
   requestAnimationFrame(frame);

@@ -133,6 +133,7 @@ export function createView(canvas, scene, camera, controls, extent) {
 
   function quickFrame() {
     mode(false);
+    quickSun.shadow.needsUpdate = true; // markers and models can move
     renderer.setRenderTarget(quick); renderer.render(scene, camera);
     finish.uniforms.a.value = finish.uniforms.b.value = quick.texture; finish.uniforms.k.value = 0;
     draw(finish, null);
