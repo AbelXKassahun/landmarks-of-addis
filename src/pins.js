@@ -3,7 +3,9 @@ import * as THREE from 'three';
 // A marker for each landmark: a round enamel badge with a picture sign, on a brass
 // needle. The needle tip is always at the real spot. In the crowded centre only
 // the badges lean away from each other.
-export const HEAD = { r: 0.32, y: 0.68 };
+// PIN shrinks the whole marker (0.3 = 70% smaller than the first design).
+const PIN = 0.3;
+export const HEAD = { r: 0.32 * PIN, y: 0.68 * PIN };
 
 // ---------- signs, drawn in a 100 x 100 box ----------
 const box = (g, ...r) => r.forEach(([x, y, w, h]) => g.fillRect(x, y, w, h));
@@ -66,10 +68,10 @@ function face(l) {
 }
 const BG = '#0b0b0c', GOLD = '#ebe1c5';
 
-const R = HEAD.r, D = 0.045;
-const rim = new THREE.LatheGeometry([[0, -D], [R - 0.03, -D], [R - 0.008, -D * 0.6], [R, 0], [R - 0.008, D * 0.6], [R - 0.03, D], [R - 0.042, D], [R - 0.046, D * 0.7], [0, D * 0.7]].map((p) => new THREE.Vector2(...p)), 48).rotateX(Math.PI / 2);
-const plate = new THREE.CircleGeometry(R - 0.045, 48).translate(0, 0, D * 0.78);
-const needle = new THREE.CylinderGeometry(0.02, 0.009, 1, 10).translate(0, 0.5, 0);
+const R = 0.32, D = 0.045; // drawn at full size, then scaled by PIN
+const rim = new THREE.LatheGeometry([[0, -D], [R - 0.03, -D], [R - 0.008, -D * 0.6], [R, 0], [R - 0.008, D * 0.6], [R - 0.03, D], [R - 0.042, D], [R - 0.046, D * 0.7], [0, D * 0.7]].map((p) => new THREE.Vector2(...p)), 48).rotateX(Math.PI / 2).scale(PIN, PIN, PIN);
+const plate = new THREE.CircleGeometry(R - 0.045, 48).translate(0, 0, D * 0.78).scale(PIN, PIN, PIN);
+const needle = new THREE.CylinderGeometry(0.02 * PIN, 0.009 * PIN, 1, 10).translate(0, 0.5, 0);
 const cream = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.3, metalness: 0.85, envMapIntensity: 2.4, emissive: GOLD, emissiveIntensity: 0.18 });
 const brass = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.35, metalness: 0.85, envMapIntensity: 2.4, emissive: GOLD, emissiveIntensity: 0.12 });
 
@@ -91,7 +93,7 @@ function buildPin(l) {
 
 // Lean the badges apart, measured the way they look from the first view.
 function spread(list, az) {
-  const c = Math.cos(az), s = Math.sin(az), P = list.map((l) => [l.xz[0] * c - l.xz[1] * s, (l.xz[0] * s + l.xz[1] * c) * 0.62]), H = P.map((p) => [...p]), need = R * 2 + 0.03;
+  const c = Math.cos(az), s = Math.sin(az), P = list.map((l) => [l.xz[0] * c - l.xz[1] * s, (l.xz[0] * s + l.xz[1] * c) * 0.62]), H = P.map((p) => [...p]), need = HEAD.r * 2 + 0.03 * PIN;
   for (let it = 0; it < 500; it++) {
     for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) {
       const dx = H[j][0] - H[i][0], dy = H[j][1] - H[i][1], d = Math.hypot(dx, dy) || 1e-6;

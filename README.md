@@ -1,7 +1,9 @@
 # Addis Landmark
 
+![Addis Landmark on the web and on Android](docs/portfolio/hero.jpg)
+
 A 3D map of Addis Ababa as a night map: black ground that fills the page, streets as light white
-lines, gold for the Ring Road, borders and landmarks. White clay landmark models open on click. Built to give a mental picture of the city,
+lines, a very light gold for the Ring Road, borders and landmarks. White clay landmark models open on click. Built to give a mental picture of the city,
 sub-city by sub-city.
 
 - The print is flat: real streets, city blocks, building outlines, rivers and rail from OpenStreetMap.
@@ -14,6 +16,22 @@ sub-city by sub-city.
 - Click a sub-city, a marker or a dot for a card. Names that do not fit show up as you zoom in. "Tour" flies through all 10 sub-cities.
 - When the view is still, the picture sharpens for a second or two: 72 frames with slightly
   different light are averaged into soft shadows. Then drawing stops, so an idle page costs nothing.
+
+## Screenshots
+
+### Web
+
+| Whole city | A landmark open | A sub-city picked |
+| --- | --- | --- |
+| ![Home view](docs/screenshots/web-home.jpg) | ![Holy Trinity Cathedral in 3D](docs/screenshots/web-landmark.jpg) | ![Bole sub-city](docs/screenshots/web-subcity.jpg) |
+
+### Android
+
+| Whole city | A landmark open | A sub-city picked |
+| --- | --- | --- |
+| <img src="docs/screenshots/mobile-home.jpg" width="260" alt="Home view on a phone"> | <img src="docs/screenshots/mobile-landmark.jpg" width="260" alt="Holy Trinity Cathedral on a phone"> | <img src="docs/screenshots/mobile-subcity.jpg" width="260" alt="Yeka sub-city on a phone"> |
+
+The phone shots are from the real app on a Samsung Galaxy A34. Bigger portfolio images (3840 × 2160, and one 3200 × 3200) are in [`docs/portfolio/`](docs/portfolio).
 
 ## Run
 
