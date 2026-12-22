@@ -25,7 +25,7 @@ function applyLook() {
   for (const c of cells) {
     const sel = state.region === c && !state.landmark, hot = state.hoverRegion === c;
     c.wash.visible = state.colours || sel || hot;
-    c.wash.material.opacity = sel ? 0.3 : hot ? 0.17 : 0.2;
+    c.wash.material.opacity = sel ? 0.3 : hot ? 0.16 : c.tone;
     c.outline.visible = sel;
   }
   const on = state.active;
@@ -87,7 +87,7 @@ function renderIntro() {
     <p class="note">Borders, streets, rivers and rail: © OpenStreetMap contributors. OSM still shows 10 sub-cities; Lemi Kura (the 11th, from 2020) is not split out yet. Each marker's needle stands on the real spot. The 3D models are drawn bigger than real life.</p>`;
 }
 function lmItem(l, sub) {
-  return `<li><button data-lm="${l.i}"><i class="dot" style="background:${CATEGORIES[l.cat].color}"></i><span>${l.name}${l.model || l.host ? ' <em class="m3d">3D</em>' : ''}<small>${sub}</small></span></button></li>`;
+  return `<li><button data-lm="${l.i}"><i class="dot"></i><span>${l.name}${l.model || l.host ? ' <em class="m3d">3D</em>' : ''}<small>${sub}</small></span></button></li>`;
 }
 function renderRegion(c) {
   const lms = landmarks.filter((l) => l.cell === c);
@@ -109,14 +109,14 @@ function renderRegion(c) {
     <h3>Places</h3>
     <ul class="lm-list">${lms.map((l) => lmItem(l, esc(l.line))).join('')}</ul>
     <h3>Next door</h3>
-    <div class="next">${c.next.map((id) => `<button data-region="${id}"><i class="dot" style="background:${byId[id].color}"></i>${byId[id].name}</button>`).join('')}</div>`;
+    <div class="next">${c.next.map((id) => `<button data-region="${id}"><i class="sw" style="background:${byId[id].swatch}"></i>${byId[id].name}</button>`).join('')}</div>`;
 }
 function renderLandmark(l) {
   const c = l.cell, cat = CATEGORIES[l.cat];
   const near = landmarks.filter((o) => o !== l).map((o) => ({ o, d: Math.hypot(o.xz[0] - l.xz[0], o.xz[1] - l.xz[1]) })).sort((a, b) => a.d - b.d).slice(0, 3);
   detail.innerHTML = CLOSE + `
     <div class="bar" style="background:${cat.color}"></div>
-    <div class="kicker"><i class="dot" style="background:${cat.color}"></i> ${cat.label}</div>
+    <div class="kicker"><i class="dot"></i> ${cat.label}</div>
     <h2>${l.name}</h2>
     <p class="vibe">${esc(l.line)}</p>
     <p>In <button class="link" data-region="${c.id}">${c.name}</button> <span class="eth" style="font-size:13px">${c.amharic}</span></p>
@@ -192,7 +192,7 @@ const ORDER = ['gullele', 'arada', 'addis-ketema', 'lideta', 'kirkos', 'yeka', '
 const regionList = document.getElementById('regions');
 regionList.innerHTML = ORDER.map((id) => {
   const c = byId[id];
-  return `<li><button data-id="${id}"><i class="sw" style="background:${c.color}"></i><span><span class="name">${c.name}</span> <span class="eth">${c.amharic}</span><span class="vibe">${c.vibe}</span></span></button></li>`;
+  return `<li><button data-id="${id}"><i class="sw" style="background:${c.swatch}"></i><span><span class="name">${c.name}</span> <span class="eth">${c.amharic}</span><span class="vibe">${c.vibe}</span></span></button></li>`;
 }).join('');
 regionList.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -206,7 +206,7 @@ regionList.addEventListener('pointerleave', () => { state.hoverRegion = null; ap
 // category filter
 const legend = document.getElementById('legend');
 function renderLegend() {
-  legend.innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<li><button data-cat="${k}" class="${state.cats.has(k) ? '' : 'off'}"><i class="dot" style="background:${v.color}"></i>${v.label}</button></li>`).join('');
+  legend.innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<li><button data-cat="${k}" class="${state.cats.has(k) ? '' : 'off'}"><i class="dot"></i>${v.label}</button></li>`).join('');
 }
 legend.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -224,8 +224,8 @@ const results = document.getElementById('results');
 search.addEventListener('input', () => {
   const q = search.value.trim().toLowerCase();
   const m = !q ? [] : [
-    ...cells.filter((c) => c.name.toLowerCase().includes(q) || c.amharic.includes(q)).map((c) => `<li><button data-region="${c.id}"><i class="dot" style="background:${c.color}"></i>${c.name}<small>sub-city</small></button></li>`),
-    ...landmarks.filter((l) => l.name.toLowerCase().includes(q) || l.line.toLowerCase().includes(q)).map((l) => `<li><button data-lm="${l.i}"><i class="dot" style="background:${CATEGORIES[l.cat].color}"></i>${l.name}<small>${l.cell.name}</small></button></li>`),
+    ...cells.filter((c) => c.name.toLowerCase().includes(q) || c.amharic.includes(q)).map((c) => `<li><button data-region="${c.id}"><i class="sw" style="background:${c.swatch}"></i>${c.name}<small>sub-city</small></button></li>`),
+    ...landmarks.filter((l) => l.name.toLowerCase().includes(q) || l.line.toLowerCase().includes(q)).map((l) => `<li><button data-lm="${l.i}"><i class="dot"></i>${l.name}<small>${l.cell.name}</small></button></li>`),
   ].slice(0, 8);
   results.hidden = !m.length;
   results.innerHTML = m.join('');

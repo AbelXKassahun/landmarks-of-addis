@@ -1,14 +1,16 @@
 # Addis Landmark
 
-A 3D map of Addis Ababa, made to look like a framed paper print with detailed
-miniature landmarks you can open. Built to give a mental picture of the city,
+A 3D map of Addis Ababa, made to look like a framed blue graphic print (one blue, white lines,
+mono type) with white clay landmark models you can open. Built to give a mental picture of the city,
 sub-city by sub-city.
 
 - The print is flat: real streets, city blocks, building outlines, rivers and rail from OpenStreetMap.
-- 30 landmarks have a round enamel marker with a picture sign. Its needle stands on the real spot.
-- Click a marker (or its name) and that landmark rises as a detailed 3D model. Only one is open at a time,
+  Blocks are white dots on blue. Streets are blue with thin white edges.
+- Big streets have their real names printed along them. Arrows at the edge point to nearby towns.
+- Every place has a white ring on its spot. 30 landmarks also have a white badge with a picture sign on a stick.
+- Click a marker (or its name) and that landmark rises as a detailed 3D model in white clay. Only one is open at a time,
   so the map stays clear. Click elsewhere, press Home or Esc, and it goes away.
-- The Ring Road and highways are a thin raised strip of asphalt.
+- "Colours" shades each sub-city a different deep blue.
 - Click a sub-city, a marker or a dot for a card. Names that do not fit show up as you zoom in. "Tour" flies through all 10 sub-cities.
 - When the view is still, the picture sharpens for a second or two: 72 frames with slightly
   different light are averaged into soft shadows. Then drawing stops, so an idle page costs nothing.
@@ -34,6 +36,7 @@ Then open http://localhost:4420. three.js and the fonts load from a CDN, so it n
 - `src/geo.js` — lat/lon → km, polygon helpers
 - `data/boundaries.json` — borders. `data/map.bin` — street lines. `data/blocks.bin` — blocks, buildings, parks
 - `tools/build_data.py` — turns raw OSM downloads into the data files
+- `tools/build_streets.py` — picks the straight runs of named big roads for the street names (`data/streets.json`)
 - `tools/check.mjs` — `node tools/check.mjs` lists the real sub-city of every place
 
 ## Rebuild the OSM data
@@ -43,6 +46,7 @@ Then open http://localhost:4420. three.js and the fonts load from a CDN, so it n
    and parks and forest into `raw/green/`. Split the first two into 16 tiles, or the servers time out.
    Send a User-Agent header, or they refuse.
 3. `python3 -I tools/build_data.py raw data` (add `blocks` at the end to rebuild only `blocks.bin`).
+   Then `python3 -I tools/build_streets.py raw` for the street names.
 
 ## Honest limits
 

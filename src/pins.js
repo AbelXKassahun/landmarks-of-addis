@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CATEGORIES } from './data.js';
 
 // A marker for each landmark: a round enamel badge with a picture sign, on a brass
 // needle. The needle tip is always at the real spot. In the crowded centre only
@@ -53,33 +52,29 @@ const SIGN_OF = {
 
 function face(l) {
   const S = 256, c = document.createElement('canvas'), s = document.createElement('canvas');
-  c.width = c.height = s.width = s.height = S;
+  c.width = c.height = S * 1; s.width = s.height = S;
   const g = c.getContext('2d'), q = s.getContext('2d');
-  g.fillStyle = BADGE[l.cat]; g.fillRect(0, 0, S, S);
-  q.translate(S * 0.2, S * 0.19); q.scale((S * 0.6) / 100, (S * 0.6) / 100);
-  q.fillStyle = q.strokeStyle = '#fff';
+  g.fillStyle = '#f5f7ff'; g.fillRect(0, 0, S, S);
+  g.strokeStyle = BLUE; g.lineWidth = 9; g.beginPath(); g.arc(S / 2, S / 2, S * 0.4, 0, 7); g.stroke();
+  q.translate(S * 0.25, S * 0.24); q.scale((S * 0.5) / 100, (S * 0.5) / 100);
+  q.fillStyle = q.strokeStyle = BLUE;
   SIGNS[SIGN_OF[l.model]](q);
   g.drawImage(s, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-// stronger versions of the place-type colours, so the badges stand out on the pale map
-export const BADGE = Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => {
-  const c = new THREE.Color(v.color), h = c.getHSL({});
-  if (k === 'area') c.set('#5d6b85'); else if (k === 'faith') c.set('#b98a12'); else if (k === 'culture') c.set('#7a3fb0'); else if (h.s > 0.2) c.setHSL(h.h, Math.min(0.85, h.s * 1.2), h.l * 0.86);
-  return [k, '#' + c.getHexString()];
-}));
+const BLUE = '#0946f8';
 
 const R = HEAD.r, D = 0.045;
 const rim = new THREE.LatheGeometry([[0, -D], [R - 0.03, -D], [R - 0.008, -D * 0.6], [R, 0], [R - 0.008, D * 0.6], [R - 0.03, D], [R - 0.042, D], [R - 0.046, D * 0.7], [0, D * 0.7]].map((p) => new THREE.Vector2(...p)), 48).rotateX(Math.PI / 2);
 const plate = new THREE.CircleGeometry(R - 0.045, 48).translate(0, 0, D * 0.78);
 const needle = new THREE.CylinderGeometry(0.02, 0.009, 1, 10).translate(0, 0.5, 0);
-const cream = new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.4, emissive: '#fffaf0', emissiveIntensity: 0.3 });
-const brass = new THREE.MeshStandardMaterial({ color: '#b98d3e', roughness: 0.35, metalness: 0.7, envMapIntensity: 2 });
+const cream = new THREE.MeshStandardMaterial({ color: '#f5f7ff', roughness: 0.4, emissive: '#f5f7ff', emissiveIntensity: 0.45 });
+const brass = new THREE.MeshStandardMaterial({ color: '#f5f7ff', roughness: 0.45, emissive: '#f5f7ff', emissiveIntensity: 0.15 });
 
 // a little glow of its own, so the sign stays bright when the badge faces away from the light
-const enamel = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.38, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0.34 });
+const enamel = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.38, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0.5 });
 function buildPin(l) {
   const g = new THREE.Group(), head = new THREE.Group();
   const to = new THREE.Vector3(l.lean[0], HEAD.y, l.lean[1]);
