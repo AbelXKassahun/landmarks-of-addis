@@ -1,16 +1,16 @@
 # Addis Landmark
 
-A 3D map of Addis Ababa, made to look like a framed blue graphic print (one blue, white lines,
-mono type) with white clay landmark models you can open. Built to give a mental picture of the city,
+A 3D map of Addis Ababa as a night map: black ground that fills the page, streets as light white
+lines, gold for the Ring Road, borders and landmarks. White clay landmark models open on click. Built to give a mental picture of the city,
 sub-city by sub-city.
 
 - The print is flat: real streets, city blocks, building outlines, rivers and rail from OpenStreetMap.
-  Blocks are white dots on blue. Streets are blue with thin white edges.
+  The bigger the road, the wider and whiter its line. The Ring Road and highways are gold.
 - Big streets have their real names printed along them. Arrows at the edge point to nearby towns.
-- Every place has a white ring on its spot. 30 landmarks also have a white badge with a picture sign on a stick.
-- Click a marker (or its name) and that landmark rises as a detailed 3D model in white clay. Only one is open at a time,
+- Every place has a gold ring and dot on its spot. 30 landmarks also have a black-and-gold badge with a picture sign on a gold stick.
+- Click a marker (or its name) and that landmark rises as a detailed 3D model in white clay, with gold glass and metal. Only one is open at a time,
   so the map stays clear. Click elsewhere, press Home or Esc, and it goes away.
-- "Colours" shades each sub-city a different deep blue.
+- "Colours" gives each sub-city a different light white shade.
 - Click a sub-city, a marker or a dot for a card. Names that do not fit show up as you zoom in. "Tour" flies through all 10 sub-cities.
 - When the view is still, the picture sharpens for a second or two: 72 frames with slightly
   different light are averaged into soft shadows. Then drawing stops, so an idle page costs nothing.

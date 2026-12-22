@@ -54,27 +54,27 @@ function face(l) {
   const S = 256, c = document.createElement('canvas'), s = document.createElement('canvas');
   c.width = c.height = S * 1; s.width = s.height = S;
   const g = c.getContext('2d'), q = s.getContext('2d');
-  g.fillStyle = '#f5f7ff'; g.fillRect(0, 0, S, S);
-  g.strokeStyle = BLUE; g.lineWidth = 9; g.beginPath(); g.arc(S / 2, S / 2, S * 0.4, 0, 7); g.stroke();
+  g.fillStyle = BG; g.fillRect(0, 0, S, S);
+  g.strokeStyle = GOLD; g.lineWidth = 9; g.beginPath(); g.arc(S / 2, S / 2, S * 0.4, 0, 7); g.stroke();
   q.translate(S * 0.25, S * 0.24); q.scale((S * 0.5) / 100, (S * 0.5) / 100);
-  q.fillStyle = q.strokeStyle = BLUE;
+  q.fillStyle = q.strokeStyle = '#f2e3bf';
   SIGNS[SIGN_OF[l.model]](q);
   g.drawImage(s, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-const BLUE = '#0946f8';
+const BG = '#0b0b0c', GOLD = '#d6a64f';
 
 const R = HEAD.r, D = 0.045;
 const rim = new THREE.LatheGeometry([[0, -D], [R - 0.03, -D], [R - 0.008, -D * 0.6], [R, 0], [R - 0.008, D * 0.6], [R - 0.03, D], [R - 0.042, D], [R - 0.046, D * 0.7], [0, D * 0.7]].map((p) => new THREE.Vector2(...p)), 48).rotateX(Math.PI / 2);
 const plate = new THREE.CircleGeometry(R - 0.045, 48).translate(0, 0, D * 0.78);
 const needle = new THREE.CylinderGeometry(0.02, 0.009, 1, 10).translate(0, 0.5, 0);
-const cream = new THREE.MeshStandardMaterial({ color: '#f5f7ff', roughness: 0.4, emissive: '#f5f7ff', emissiveIntensity: 0.45 });
-const brass = new THREE.MeshStandardMaterial({ color: '#f5f7ff', roughness: 0.45, emissive: '#f5f7ff', emissiveIntensity: 0.15 });
+const cream = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.3, metalness: 0.85, envMapIntensity: 2.4, emissive: GOLD, emissiveIntensity: 0.18 });
+const brass = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.35, metalness: 0.85, envMapIntensity: 2.4, emissive: GOLD, emissiveIntensity: 0.12 });
 
 // a little glow of its own, so the sign stays bright when the badge faces away from the light
-const enamel = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.38, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0.5 });
+const enamel = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.38, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0.9 });
 function buildPin(l) {
   const g = new THREE.Group(), head = new THREE.Group();
   const to = new THREE.Vector3(l.lean[0], HEAD.y, l.lean[1]);

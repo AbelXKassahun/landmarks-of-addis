@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { SUBCITIES, LANDMARKS } from './data.js';
 import { project, pointInPoly, area, distToPoly, bbox, labelPoint } from './geo.js';
 import { buildModel } from './models.js';
-import { plaster, oak, speckle, surfaces, rng } from './textures.js';
+import { speckle, surfaces } from './textures.js';
 import { paperMaterial } from './view.js';
 import { makePins } from './pins.js';
 
 export const MODEL_SCALE = 2.3;
-export const BLUE = '#0946f8', WHITE = '#f5f7ff';
+export const BG = '#060607', WHITE = '#f2f0ea', GOLD = '#d6a64f';
 const INK = WHITE, MONO = '"Space Mono"';
 
 // ---------- load data + fonts ----------
@@ -79,17 +79,17 @@ for (const l of landmarks) if (l.noBadge) { // drawn inside another landmark's m
   l.host = models.reduce((p, o) => (Math.hypot(o.xz[0] - l.xz[0], o.xz[1] - l.xz[1]) < Math.hypot(p.xz[0] - l.xz[0], p.xz[1] - l.xz[1]) ? o : p));
 }
 // Models are only made when someone opens them. They stand on their real spot.
-// White clay with blue-grey shade, like an architect's model on the blue print.
+// White clay with warm grey shade, like an architect's model. Glass and metal turn gold.
 // Dark parts stay a little darker so windows, roofs and trees still read.
-const CLAY = new Map(), LIT = new THREE.Color('#ffffff'), SHADE = new THREE.Color('#7f9bf0'), _k = new THREE.Color();
+const CLAY = new Map(), LIT = new THREE.Color('#ffffff'), SHADE = new THREE.Color('#8a857c'), _k = new THREE.Color();
 function clay(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     const src = o.material, shiny = src.metalness > 0.2;
     if (!CLAY.has(src)) {
       const m = src.clone();
-      m.map = null; m.color.set(shiny ? '#5d86ff' : '#ffffff');
-      if (shiny) { m.metalness = 0.4; m.roughness = Math.max(0.12, src.roughness); }
+      m.map = null; m.color.set(shiny ? GOLD : '#ffffff');
+      if (shiny) { m.metalness = 0.85; m.roughness = Math.max(0.22, src.roughness); m.envMapIntensity = 2.4; }
       CLAY.set(src, m);
     }
     o.material = CLAY.get(src);
@@ -122,47 +122,17 @@ export function modelOf(l) {
 
 // ---------- scene ----------
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color('#c9cbd0');
+scene.background = new THREE.Color(BG);
 export const layers = { colours: new THREE.Group(), streets: new THREE.Group(), models: new THREE.Group(), pins: new THREE.Group(), places: new THREE.Group() };
 Object.values(layers).forEach((g) => scene.add(g));
 layers.colours.visible = false;
 
-{ // plaster wall
-  const p = plaster();
-  for (const t of [p.map, p.bump]) t.repeat.set(20, 20);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d2d4d8', map: p.map, bumpMap: p.bump, bumpScale: 2.6, roughness: 0.96 }));
-  m.position.set(PAPER.cx, -0.9, PAPER.cz); m.renderOrder = -2; m.receiveShadow = true; scene.add(m);
-}
 { // paper
   const grain = speckle(512, 243, 255, 128, 2, 77);
-  grain.repeat.set(PAPER.w / 2.2, PAPER.d / 2.2);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(PAPER.w + 0.2, PAPER.d + 0.2).rotateX(-Math.PI / 2), paperMaterial({ color: BLUE, map: grain, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 40 })); // pushed back a hair so the ink on it never flickers
+  grain.repeat.set(400 / 2.2, 400 / 2.2);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), paperMaterial({ color: BG, map: grain, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 40 })); // pushed back a hair so the ink on it never flickers
   m.position.set(PAPER.cx, 0, PAPER.cz); m.receiveShadow = true; scene.add(m);
 }
-{ // white painted wooden box frame, mitred corners. Profile = [distance out from the paper, height]
-  const F = 1.15, T = 1.25, R = 0.07, prof = [[0, -0.02], [0, T - R]];
-  for (let i = 1; i <= 4; i++) { const a = (i / 4) * Math.PI / 2; prof.push([R - Math.cos(a) * R, T - R + Math.sin(a) * R]); }
-  for (let i = 0; i <= 4; i++) { const a = (i / 4) * Math.PI / 2; prof.push([F - R + Math.sin(a) * R, T - R + Math.cos(a) * R]); }
-  prof.push([F, -0.9]);
-  const corner = (o) => [[PAPER.x0 - o, PAPER.z0 - o], [PAPER.x1 + o, PAPER.z0 - o], [PAPER.x1 + o, PAPER.z1 + o], [PAPER.x0 - o, PAPER.z1 + o]];
-  const at = [0]; for (let i = 1; i < prof.length; i++) at.push(at[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
-  const paint = speckle(256, 238, 255, 48, 2, 31);
-  for (let s = 0; s < 4; s++) {
-    const pos = [], uv = [], nor = [], along = s % 2 ? 1 : 0, L = 15.5, V = 4.2;
-    const w = oak(11 + s * 7);
-    w.bump.wrapS = THREE.MirroredRepeatWrapping; // one long board, no seam: the grain shows through the paint
-    for (let i = 0; i < prof.length - 1; i++) {
-      const [a, b] = [prof[i], prof[i + 1]], ca = corner(a[0]), cb2 = corner(b[0]);
-      const P = [ca[s], ca[(s + 1) % 4], cb2[(s + 1) % 4], cb2[s]], Y = [a[1], a[1], b[1], b[1]], VV = [at[i], at[i], at[i + 1], at[i + 1]];
-      for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(P[k][0], Y[k], P[k][1]); uv.push(P[k][along] / L + s * 0.37, VV[k] / V + s * 0.21); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: paint, bumpMap: w.bump, bumpScale: 0.9, roughness: 0.55, side: THREE.DoubleSide, color: '#f3f2ef' }));
-    m.castShadow = m.receiveShadow = true; m.material.shadowSide = THREE.DoubleSide; scene.add(m);
-  }
-}
-
 // ---------- printing ----------
 let order = 1;
 const ink = (color, o = {}) => paperMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...o });
@@ -258,35 +228,23 @@ function fills(shapes, pick, tile = 1) {
 }
 
 const S = layers.streets;
-// halftone: a white dot on blue, tiled. Far away the dots blur into a lighter blue.
-function dots(r, two = false) {
-  const N = 64, c = document.createElement('canvas'); c.width = c.height = N;
-  const g = c.getContext('2d');
-  g.fillStyle = BLUE; g.fillRect(0, 0, N, N); g.fillStyle = WHITE;
-  const at = two ? [[16, 16], [48, 48]] : [[32, 32]];
-  for (const [x, y] of at) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
-  return t;
-}
-print(fills(LAND.block, () => '#fff', 0.034), ink('#fff', { vertexColors: true, map: dots(6.2) }), S);
-print(fills(LAND.green, () => '#fff', 0.05), ink('#fff', { vertexColors: true, map: dots(5.4, true) }), S);
-print(fills(LAND.building, () => '#2c5ffa'), ink('#fff', { vertexColors: true }), S);
-// sub-city colours: shades of deep blue, so next-door sub-cities differ. Off until asked for, or while one is picked.
-const NAVY = '#001766', TONES = [0.1, 0.55, 0.28, 0.62, 0.18, 0.44, 0.04, 0.58, 0.36, 0.22];
-cells.forEach((c, i) => { c.tone = TONES[i % TONES.length]; c.swatch = '#' + new THREE.Color(BLUE).lerp(new THREE.Color(NAVY), c.tone).getHexString(); });
+print(fills(LAND.block, () => '#0b0b0c'), ink('#fff', { vertexColors: true }), S);
+print(fills(LAND.green, () => '#0f120d'), ink('#fff', { vertexColors: true }), S);
+print(fills(LAND.building, () => '#242424'), ink('#fff', { vertexColors: true }), S);
+// sub-city colours: light white shades, so next-door sub-cities differ. Off until asked for, or while one is picked.
+const TONES = [0.015, 0.07, 0.035, 0.08, 0.025, 0.06, 0.01, 0.075, 0.05, 0.03];
+cells.forEach((c, i) => { c.tone = TONES[i % TONES.length]; c.swatch = '#' + new THREE.Color(BG).lerp(new THREE.Color(WHITE), c.tone * 4).getHexString(); });
 // sub-city colours: off until asked for, or while one is picked
 const river = split(LINES.river), stream = split(LINES.stream);
-print(ribbon([...river.inside, ...river.outside], 0.055), ink('#7d9fff'), S);
-print(ribbon(stream.inside, 0.02, 0, false), ink('#5b86fb'), S);
+print(ribbon([...river.inside, ...river.outside], 0.04), ink('#20252c'), S);
+print(ribbon(stream.inside, 0.016, 0, false), ink('#181b20'), S);
 const road = Object.fromEntries(['minor', 'tertiary', 'secondary', 'primary', 'trunk', 'rail', 'light_rail'].map((k) => [k, split(LINES[k])]));
-print(ribbon([...road.tertiary.outside, ...road.secondary.outside], 0.012), ink(WHITE, { opacity: 0.35 }), S);
-print(ribbon([...road.primary.outside, ...road.trunk.outside], 0.03), ink(WHITE, { opacity: 0.6 }), S);
-// blue streets with thin white edges. All edges first, then all fills, so crossings join cleanly.
-export const ROAD_W = { minor: 0.022, tertiary: 0.036, secondary: 0.052, primary: 0.072, trunk: 0.15 };
-const EDGE_W = { minor: 0.0032, tertiary: 0.0045, secondary: 0.0055, primary: 0.0065, trunk: 0.01 };
-for (const k in ROAD_W) print(ribbon(road[k].inside, ROAD_W[k] + EDGE_W[k] * 2, 0, k !== 'minor'), ink(WHITE), S);
-for (const k in ROAD_W) print(ribbon(road[k].inside, ROAD_W[k], 0, k !== 'minor'), ink(BLUE), S);
+print(ribbon([...road.tertiary.outside, ...road.secondary.outside], 0.012), ink('#5a5a5a'), S);
+print(ribbon([...road.primary.outside, ...road.trunk.outside], 0.026), ink('#8e8a82'), S);
+// Streets are lines of light: the bigger the road, the wider and whiter. The Ring Road and highways are gold.
+export const ROAD_W = { minor: 0.011, tertiary: 0.016, secondary: 0.022, primary: 0.03, trunk: 0.05 };
+const ROAD_C = { minor: '#4a4a4a', tertiary: '#767471', secondary: '#a8a59f', primary: '#dedbd3', trunk: GOLD };
+for (const k in ROAD_W) print(ribbon(road[k].inside, ROAD_W[k], 0, k !== 'minor'), ink(ROAD_C[k]), S);
 { // railway: a thin line with ties. Light rail: a double line.
   const ties = [];
   for (const L of road.rail.inside) {
@@ -297,21 +255,21 @@ for (const k in ROAD_W) print(ribbon(road[k].inside, ROAD_W[k], 0, k !== 'minor'
       left -= d;
     }
   }
-  print(ribbon(road.rail.inside, 0.008), ink(WHITE), S);
-  print(ribbon(ties, 0.008, 0, false), ink(WHITE), S);
-  print(ribbon(dashes(road.light_rail.inside, 0.07, 0.045), 0.013, 0, false), ink(WHITE), S);
+  print(ribbon(road.rail.inside, 0.007), ink('#8a8781'), S);
+  print(ribbon(ties, 0.007, 0, false), ink('#8a8781'), S);
+  print(ribbon(dashes(road.light_rail.inside, 0.07, 0.045), 0.012, 0, false), ink('#cfcbc2'), S);
 }
 for (const c of cells) {
   const ring = new Float32Array([...c.ring, c.ring[0]].flat()), dash = dashes([ring], 0.2, 0.12);
-  print(ribbon(dash, 0.026, 0, false), ink(WHITE, { opacity: 0.85 }));
-  c.outline = print(ribbon([ring], 0.09), ink(WHITE)); c.outline.visible = false;
+  print(ribbon(dash, 0.014, 0, false), ink(GOLD, { opacity: 0.45 }));
+  c.outline = print(ribbon([ring], 0.06), ink(GOLD)); c.outline.visible = false;
 }
 
 // the shades go over the streets, so a whole sub-city reads as one patch
 for (const c of cells) {
   const g = new THREE.ShapeGeometry(new THREE.Shape(c.ring.map(([x, z]) => new THREE.Vector2(x, z)))).rotateX(Math.PI / 2);
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  c.wash = print(g, ink(NAVY, { opacity: c.tone }));
+  c.wash = print(g, ink(WHITE, { opacity: c.tone }));
 }
 
 // ---------- printed words ----------
@@ -333,21 +291,21 @@ function spaced(g, text, x, y, gap, align = 'center') {
 const textWidth = (text, px, weight, font, gap) => { probe.font = `${weight} ${px}px ${font}`; return [...text].reduce((a, q) => a + probe.measureText(q).width + px * gap, 0) - px * gap; };
 // one line of text, sized in km. plate = a blue band behind the letters (km high), so street lines stop at the name.
 // halo = a blue edge hugging the letters, so they read on top of the busy streets.
-function textLine(text, km, x, z, { weight = 700, color = INK, gap = 0.06, alpha = 1, font = MONO, under = false, plate = 0, halo = 0, rot = 0, y = 0.004, parent = scene } = {}) {
+function textLine(text, km, x, z, { weight = 700, color = INK, gap = 0.06, alpha = 1, font = MONO, under = false, underColor = GOLD, plate = 0, halo = 0, rot = 0, y = 0.004, parent = scene } = {}) {
   const px = 72, tw = textWidth(text, px, weight, font, gap), pad = Math.ceil(halo * px) + 12, w = Math.ceil(tw) + pad * 2, h = 104 + pad;
   return word((g) => {
-    if (plate) { g.fillStyle = BLUE; const ph = (plate / km) * px; g.fillRect(0, h / 2 - ph / 2, w, ph); }
+    if (plate) { g.fillStyle = BG; const ph = (plate / km) * px; g.fillRect(0, h / 2 - ph / 2, w, ph); }
     g.font = `${weight} ${px}px ${font}`; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const ty = h / 2 + px * 0.04, uy = h / 2 + px * 0.5, uh = px * 0.07;
     if (halo) {
-      g.strokeStyle = g.fillStyle = BLUE; g.lineWidth = halo * px * 2;
+      g.strokeStyle = g.fillStyle = BG; g.lineWidth = halo * px * 2;
       const ch = [...text]; let cx = w / 2 - tw / 2;
       ch.forEach((q) => { g.strokeText(q, cx, ty); cx += g.measureText(q).width + px * gap; });
       if (under) g.fillRect(w / 2 - tw / 2 - halo * px, uy - halo * px, tw + halo * px * 2, uh + halo * px * 2);
     }
     g.fillStyle = color; g.globalAlpha = alpha;
     spaced(g, text, w / 2, ty, px * gap);
-    if (under) g.fillRect(w / 2 - tw / 2, uy, tw, uh);
+    if (under) { g.fillStyle = underColor; g.fillRect(w / 2 - tw / 2, uy, tw, uh); }
   }, w, h, (km * w) / px, x, z, parent, y, rot);
 }
 // a small arrow, drawn on a canvas: dir 0 = right, 1 = down, 2 = left, 3 = up
@@ -358,15 +316,15 @@ function arrow(g, x, y, r, dir) {
 word((g, W) => {
   g.fillStyle = WHITE; g.textBaseline = 'alphabetic';
   g.font = `700 250px ${MONO}`; const tw = spaced(g, 'ADDIS ABABA', W / 2, 250, 36);
-  g.fillRect(W / 2 - tw / 2, 300, tw, 12);
+  g.fillStyle = GOLD; g.fillRect(W / 2 - tw / 2, 300, tw, 10); g.fillStyle = WHITE;
   g.font = `700 84px ${MONO}`; spaced(g, 'ETHIOPIA', W / 2 - 40, 430, 22, 'right');
-  g.font = '600 92px "Noto Sans Ethiopic"'; g.textAlign = 'left'; g.fillText('አዲስ አበባ', W / 2 + 40, 430);
-  g.fillRect(W / 2 - 8, 392, 16, 16);
+  g.font = '600 92px "Noto Sans Ethiopic"'; g.textAlign = 'left'; g.fillStyle = GOLD; g.fillText('አዲስ አበባ', W / 2 + 40, 430);
+  g.beginPath(); g.arc(W / 2, 400, 9, 0, 7); g.fill(); g.fillStyle = WHITE;
   g.font = `400 50px ${MONO}`; g.globalAlpha = 0.8; spaced(g, '9°01′N  38°45′E  ·  2,355 M', W / 2, 520, 10);
 }, 2300, 560, 12.8, PAPER.cx - 0.9, PAPER.z0 + 3.0);
 word((g, W) => { // north arrow + scale bar
   const k = W / 7.4, x0 = k * 1.5; g.fillStyle = g.strokeStyle = INK; g.lineWidth = 5; g.font = `700 36px ${MONO}`; g.textAlign = 'center';
-  arrow(g, k * 0.5, 44, 22, 3); g.fillText('N', k * 0.5, 104);
+  g.fillStyle = GOLD; arrow(g, k * 0.5, 44, 22, 3); g.fillStyle = INK; g.fillText('N', k * 0.5, 104);
   for (let i = 0; i < 5; i++) { if (i % 2 === 0) g.fillRect(x0 + i * k, 40, k, 16); g.strokeRect(x0 + i * k, 40, k, 16); }
   for (let i = 0; i <= 5; i++) g.fillText(i === 5 ? '5 KM' : i, x0 + i * k, 104);
 }, 1480, 130, 7.4, PAPER.x0 + 4.4, PAPER.z1 - 1.1);
@@ -393,7 +351,7 @@ for (const c of cells) {
   }
   if (!spot) continue;
   textLine(name, spot.size, spot.x, spot.z, { gap: 0.16, halo: 0.09, under: true });
-  textLine(c.amharic, spot.size * 0.62, spot.x, spot.z + spot.size * 1.2, { weight: 600, gap: 0.04, font: '"Noto Sans Ethiopic"', halo: 0.1 });
+  textLine(c.amharic, spot.size * 0.62, spot.x, spot.z + spot.size * 1.2, { weight: 600, gap: 0.04, font: '"Noto Sans Ethiopic"', halo: 0.1, color: GOLD });
   taken.push([spot.x - spot.hw - 0.15, spot.z - spot.size * 0.7, spot.x + spot.hw + 0.15, spot.z + spot.size * 1.8]);
 }
 
@@ -413,7 +371,7 @@ for (const c of cells) {
     if (pts.some(([x, z]) => placed.some(([X, Z]) => Math.hypot(X - x, Z - z) < 0.32) || marks.some(([X, Z]) => Math.hypot(X - x, Z - z) < 0.3) || taken.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]))) continue;
     placed.push(...pts);
     const flip = ux < 0 ? -1 : 1;
-    textLine(name, km, cx, cz, { gap: 0.14, plate: Math.min(WIDTH[rank], km * 1.25), rot: Math.atan2(-uz * flip, ux * flip), y: 0.0042, parent: S });
+    textLine(name, km, cx, cz, { gap: 0.14, halo: 0.12, alpha: 0.85, color: '#d8d4cb', rot: Math.atan2(-uz * flip, ux * flip), y: 0.0042, parent: S });
   }
 }
 
@@ -431,7 +389,7 @@ for (const c of cells) {
     word((g) => {
       g.fillStyle = INK; g.font = `700 ${px}px ${MONO}`; g.textBaseline = 'middle';
       const right = side === 0, ax = right ? w - px * 0.45 - 8 : px * 0.45 + 8;
-      arrow(g, ax, 52, px * 0.32, side);
+      g.fillStyle = GOLD; arrow(g, ax, 52, px * 0.32, side); g.fillStyle = INK;
       spaced(g, text, right ? ax - px * 0.75 : ax + px * 0.75, 55, px * 0.1, right ? 'right' : 'left');
     }, w, 104, wk, x, z);
   }
@@ -442,16 +400,16 @@ for (const l of landmarks) {
   if (l.host) continue;
   l.mark = new THREE.Group();
   (l.model ? layers.pins : layers.places).add(l.mark);
-  target(...l.xz, l.model ? 1 : 0.72, l.mark, !l.model);
+  target(...l.xz, l.model ? 1 : 0.72, l.mark);
 }
 makePins(models, layers.pins);
-// the white ring from the reference print, on a blue disc so the streets under it stop
-function target(x, z, k, parent, centre) {
+// a gold dot in a gold ring, on a black disc so the streets under it stop
+function target(x, z, k, parent) {
   const flat = (g) => g.rotateX(-Math.PI / 2);
   parent.position.set(x, 0, z);
-  print(flat(new THREE.CircleGeometry(0.2 * k, 40)), ink(BLUE), parent, 0.0045);
-  print(flat(new THREE.RingGeometry(0.115 * k, 0.165 * k, 48)), ink(WHITE), parent, 0.0045);
-  if (centre) print(flat(new THREE.CircleGeometry(0.045 * k, 24)), ink(WHITE), parent, 0.0045);
+  print(flat(new THREE.CircleGeometry(0.2 * k, 40)), ink(BG), parent, 0.0045);
+  print(flat(new THREE.RingGeometry(0.115 * k, 0.155 * k, 48)), ink(GOLD), parent, 0.0045);
+  print(flat(new THREE.CircleGeometry(0.06 * k, 24)), ink(GOLD), parent, 0.0045);
 }
 
 // used while the sky shadow is baked: the frame throws shade but is not drawn

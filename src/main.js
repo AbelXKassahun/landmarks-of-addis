@@ -25,7 +25,7 @@ function applyLook() {
   for (const c of cells) {
     const sel = state.region === c && !state.landmark, hot = state.hoverRegion === c;
     c.wash.visible = state.colours || sel || hot;
-    c.wash.material.opacity = sel ? 0.3 : hot ? 0.16 : c.tone;
+    c.wash.material.opacity = sel ? 0.1 : hot ? 0.06 : c.tone;
     c.outline.visible = sel;
   }
   const on = state.active;
