@@ -6,9 +6,25 @@ import io.flutter.plugin.common.MethodChannel
 
 // Flutter draws the screen; the map inside it is a native WebView (MapView.kt).
 class MainActivity : FlutterActivity() {
+    private val maps = MapViews()
+
+    // Let the WebView rest while the app is hidden, and wake the map when it comes back:
+    // the page only draws when something moves, so it must be told to draw again.
+    override fun onPause() {
+        maps.current?.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        maps.current?.let { web ->
+            web.onResume()
+            web.postDelayed({ web.evaluateJavascript("window.addis && window.addis.wake()", null) }, 250)
+        }
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        val maps = MapViews()
         engine.platformViewsController.registry.registerViewFactory("addis/map", maps)
 
         // Dart asks "back": the page closes whatever is open and answers true,

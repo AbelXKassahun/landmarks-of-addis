@@ -445,8 +445,18 @@ function frame(now) {
 requestAnimationFrame(frame);
 loading.classList.add('done');
 
+// Coming back to the page (phone unlocked, app reopened). The map only draws when
+// something moves, so draw it again by hand. If the GPU threw the map away while
+// we were gone, load the page again: a fresh map beats a black screen.
+function wake() { view.resize(); moved = true; }
+addEventListener('pageshow', wake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+
 // small helper for checking views from the console: addis.look(x, z, distance, tilt, turn)
 window.addis = { look(x, z, d, p, a, y = 0) { flight = null; const t = controls.target.set(x, y, z); camera.position.set(t.x + d * Math.sin(p) * Math.sin(a), y + d * Math.cos(p), t.z + d * Math.sin(p) * Math.cos(a)); moved = true; }, view, models, pick: (n) => selectLandmark(landmarks.find((l) => l.name === n)),
+  wake,
   // phone back button: close the top thing that is open; false means nothing was open
   back() {
     if (!results.hidden) { search.value = ''; results.hidden = true; search.blur(); return true; }
