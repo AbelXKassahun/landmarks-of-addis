@@ -19,19 +19,27 @@ sub-city by sub-city.
 
 ## Screenshots
 
+### In motion
+
+| Open a landmark | Sub-city colours | On the phone |
+| --- | --- | --- |
+| ![Flying to Holy Trinity Cathedral and the Commercial Bank tower](docs/gifs/web-landmarks.gif) | ![Turning on Colours and picking Yeka](docs/gifs/web-colours.gif) | <img src="docs/gifs/mobile.gif" width="240" alt="The Android app: a landmark, search and the guide"> |
+
 ### Web
 
-| Whole city | A landmark open | A sub-city picked |
-| --- | --- | --- |
-| ![Home view](docs/screenshots/web-home.jpg) | ![Holy Trinity Cathedral in 3D](docs/screenshots/web-landmark.jpg) | ![Bole sub-city](docs/screenshots/web-subcity.jpg) |
+| Whole city | A landmark open |
+| --- | --- |
+| ![Home view](docs/screenshots/web-home.jpg) | ![Holy Trinity Cathedral in 3D](docs/screenshots/web-landmark.jpg) |
+| **A sub-city picked** | **Colours on** |
+| ![Bole sub-city](docs/screenshots/web-subcity.jpg) | ![Each sub-city in its own tint](docs/screenshots/web-colours.jpg) |
 
 ### Android
 
-| Whole city | A landmark open | A sub-city picked |
-| --- | --- | --- |
-| <img src="docs/screenshots/mobile-home.jpg" width="260" alt="Home view on a phone"> | <img src="docs/screenshots/mobile-landmark.jpg" width="260" alt="Holy Trinity Cathedral on a phone"> | <img src="docs/screenshots/mobile-subcity.jpg" width="260" alt="Yeka sub-city on a phone"> |
+| Whole city | A landmark open | A sub-city picked | Colours on |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/mobile-home.jpg" width="200" alt="Home view on a phone"> | <img src="docs/screenshots/mobile-landmark.jpg" width="200" alt="Holy Trinity Cathedral on a phone"> | <img src="docs/screenshots/mobile-subcity.jpg" width="200" alt="Yeka sub-city on a phone"> | <img src="docs/screenshots/mobile-colours.jpg" width="200" alt="Colours on a phone"> |
 
-The phone shots are from the real app on a Samsung Galaxy A34. Bigger portfolio images (3840 × 2160, and one 3200 × 3200) are in [`docs/portfolio/`](docs/portfolio).
+The phone shots and the phone GIF are from the real app on a Samsung Galaxy A34. Bigger portfolio images (3840 × 2160, and one 3200 × 3200) are in [`docs/portfolio/`](docs/portfolio).
 
 ## Run
 
