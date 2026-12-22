@@ -7,7 +7,7 @@ import { paperMaterial } from './view.js';
 import { makePins } from './pins.js';
 
 export const MODEL_SCALE = 2.3;
-export const BG = '#060607', WHITE = '#f2f0ea', GOLD = '#d6a64f';
+export const BG = '#060607', WHITE = '#f2f0ea', GOLD = '#ebe1c5';
 const INK = WHITE, MONO = '"Space Mono"';
 
 // ---------- load data + fonts ----------
@@ -89,7 +89,7 @@ function clay(root) {
     if (!CLAY.has(src)) {
       const m = src.clone();
       m.map = null; m.color.set(shiny ? GOLD : '#ffffff');
-      if (shiny) { m.metalness = 0.85; m.roughness = Math.max(0.22, src.roughness); m.envMapIntensity = 2.4; }
+      if (shiny) { m.metalness = 0.3; m.roughness = Math.max(0.3, src.roughness); m.envMapIntensity = 1.6; }
       CLAY.set(src, m);
     }
     o.material = CLAY.get(src);

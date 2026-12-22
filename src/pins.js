@@ -57,14 +57,14 @@ function face(l) {
   g.fillStyle = BG; g.fillRect(0, 0, S, S);
   g.strokeStyle = GOLD; g.lineWidth = 9; g.beginPath(); g.arc(S / 2, S / 2, S * 0.4, 0, 7); g.stroke();
   q.translate(S * 0.25, S * 0.24); q.scale((S * 0.5) / 100, (S * 0.5) / 100);
-  q.fillStyle = q.strokeStyle = '#f2e3bf';
+  q.fillStyle = q.strokeStyle = '#f6f2e8';
   SIGNS[SIGN_OF[l.model]](q);
   g.drawImage(s, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-const BG = '#0b0b0c', GOLD = '#d6a64f';
+const BG = '#0b0b0c', GOLD = '#ebe1c5';
 
 const R = HEAD.r, D = 0.045;
 const rim = new THREE.LatheGeometry([[0, -D], [R - 0.03, -D], [R - 0.008, -D * 0.6], [R, 0], [R - 0.008, D * 0.6], [R - 0.03, D], [R - 0.042, D], [R - 0.046, D * 0.7], [0, D * 0.7]].map((p) => new THREE.Vector2(...p)), 48).rotateX(Math.PI / 2);
