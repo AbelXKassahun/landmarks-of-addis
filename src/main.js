@@ -60,7 +60,7 @@ function flyTo(target, dist, polar = 0.85, azimuth = controls.getAzimuthalAngle(
   );
   flight = { t0: performance.now(), ms, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), toPos: to, toTgt: target.clone() };
 }
-const aspectPull = () => Math.max(1, 1.45 / (innerWidth / innerHeight)); // step back on narrow screens
+const aspectPull = () => Math.min(2.1, Math.max(1, 1.45 / (innerWidth / innerHeight))); // step back on narrow screens
 const HOME = { target: new THREE.Vector3(-1.0, 0, -1.5), dist: 26, polar: 0.97, az: 0.52 };
 const WHOLE = { target: new THREE.Vector3(PAPER.cx, 0, PAPER.cz + 0.6), dist: 70, polar: 0.62, az: 0.3 };
 const go = (v, ms) => flyTo(v.target, v.dist * aspectPull(), v.polar, v.az, ms);
@@ -446,4 +446,13 @@ requestAnimationFrame(frame);
 loading.classList.add('done');
 
 // small helper for checking views from the console: addis.look(x, z, distance, tilt, turn)
-window.addis = { look(x, z, d, p, a, y = 0) { flight = null; const t = controls.target.set(x, y, z); camera.position.set(t.x + d * Math.sin(p) * Math.sin(a), y + d * Math.cos(p), t.z + d * Math.sin(p) * Math.cos(a)); moved = true; }, view, models, pick: (n) => selectLandmark(landmarks.find((l) => l.name === n)) };
+window.addis = { look(x, z, d, p, a, y = 0) { flight = null; const t = controls.target.set(x, y, z); camera.position.set(t.x + d * Math.sin(p) * Math.sin(a), y + d * Math.cos(p), t.z + d * Math.sin(p) * Math.cos(a)); moved = true; }, view, models, pick: (n) => selectLandmark(landmarks.find((l) => l.name === n)),
+  // phone back button: close the top thing that is open; false means nothing was open
+  back() {
+    if (!results.hidden) { search.value = ''; results.hidden = true; search.blur(); return true; }
+    if (side.classList.contains('open')) { sideBtn.click(); return true; }
+    if (state.tour) { stopTour(); return true; }
+    if (state.landmark || state.region) { selectRegion(null); return true; }
+    if (!detail.classList.contains('min')) { showDetail(false); return true; }
+    return false;
+  } };

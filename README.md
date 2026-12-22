@@ -58,3 +58,18 @@ Then open http://localhost:4420. three.js and the fonts load from a CDN, so it n
 - Building outlines only cover what OSM has mapped, so some areas look emptier than they are.
 - Some place positions are a best guess (AU HQ, Africa Hall, Kaliti, Akaki, Lafto, Mekanisa, Saris…). The rest were checked against OSM.
 - Map data © OpenStreetMap contributors, ODbL.
+
+## Android app
+
+`app/` is a Flutter app. It shows this same map in Android's own WebView, so the phone and the site always match. It uses no pub packages.
+
+- The Gradle task `syncWeb` copies `index.html`, `style.css`, `src/` and `data/` into the APK on every build.
+- `MapView.kt` answers `https://addis.app/...` from those files, so ES modules and `fetch()` work.
+- three.js and the fonts still come from the web on first run. After that the WebView cache keeps them.
+- The phone's back button closes the open card, list or tour first, then leaves the app.
+
+```bash
+cd app && flutter build apk --release --split-per-abi --target-platform android-arm64
+```
+
+The APK ends up in `app/build/app/outputs/flutter-apk/`.
