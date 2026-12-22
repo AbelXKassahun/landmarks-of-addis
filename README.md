@@ -12,7 +12,7 @@ sub-city by sub-city.
 - Every place has a gold ring and dot on its spot. 30 landmarks also have a black-and-gold badge with a picture sign on a gold stick.
 - Click a marker (or its name) and that landmark rises as a detailed 3D model in white clay, with gold glass and metal. Only one is open at a time,
   so the map stays clear. Click elsewhere, press Home or Esc, and it goes away.
-- "Colours" gives each sub-city a different light white shade.
+- "Colours" gives each sub-city its own soft, muted tint. The tint sits under the streets, so the street lines stay sharp.
 - Click a sub-city, a marker or a dot for a card. Names that do not fit show up as you zoom in. "Tour" flies through all 10 sub-cities.
 - When the view is still, the picture sharpens for a second or two: 72 frames with slightly
   different light are averaged into soft shadows. Then drawing stops, so an idle page costs nothing.

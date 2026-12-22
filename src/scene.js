@@ -231,10 +231,17 @@ const S = layers.streets;
 print(fills(LAND.block, () => '#0b0b0c'), ink('#fff', { vertexColors: true }), S);
 print(fills(LAND.green, () => '#0f120d'), ink('#fff', { vertexColors: true }), S);
 print(fills(LAND.building, () => '#242424'), ink('#fff', { vertexColors: true }), S);
-// sub-city colours: light white shades, so next-door sub-cities differ. Off until asked for, or while one is picked.
-const TONES = [0.015, 0.07, 0.035, 0.08, 0.025, 0.06, 0.01, 0.075, 0.05, 0.03];
-cells.forEach((c, i) => { c.tone = TONES[i % TONES.length]; c.swatch = '#' + new THREE.Color(BG).lerp(new THREE.Color(WHITE), c.tone * 4).getHexString(); });
-// sub-city colours: off until asked for, or while one is picked
+// Sub-city colours: soft, muted hues that sit with the light gold. They go UNDER the streets,
+// so the black turns a deep tint and the street lines stay crisp. Off until asked for, or while one is picked.
+export const WASH = { on: 0.085, hover: 0.11, picked: 0.13 };
+const HUES = ['#c9a86a', '#6f9a8d', '#b8775f', '#7d8fbf', '#a6a85c', '#a07bb0', '#5f9fb8', '#c98a8a', '#86ad78', '#b79a72'];
+cells.forEach((c, i) => {
+  c.hue = HUES[i % HUES.length];
+  c.swatch = '#' + new THREE.Color(BG).lerp(new THREE.Color(c.hue), 0.8).getHexString();
+  const g = new THREE.ShapeGeometry(new THREE.Shape(c.ring.map(([x, z]) => new THREE.Vector2(x, z)))).rotateX(Math.PI / 2);
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  c.wash = print(g, ink(c.hue, { opacity: WASH.on }));
+});
 const river = split(LINES.river), stream = split(LINES.stream);
 print(ribbon([...river.inside, ...river.outside], 0.04), ink('#20252c'), S);
 print(ribbon(stream.inside, 0.016, 0, false), ink('#181b20'), S);
@@ -263,13 +270,6 @@ for (const c of cells) {
   const ring = new Float32Array([...c.ring, c.ring[0]].flat()), dash = dashes([ring], 0.2, 0.12);
   print(ribbon(dash, 0.014, 0, false), ink(GOLD, { opacity: 0.45 }));
   c.outline = print(ribbon([ring], 0.06), ink(GOLD)); c.outline.visible = false;
-}
-
-// the shades go over the streets, so a whole sub-city reads as one patch
-for (const c of cells) {
-  const g = new THREE.ShapeGeometry(new THREE.Shape(c.ring.map(([x, z]) => new THREE.Vector2(x, z)))).rotateX(Math.PI / 2);
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  c.wash = print(g, ink(WHITE, { opacity: c.tone }));
 }
 
 // ---------- printed words ----------

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CATEGORIES, MENTAL_MAP } from './data.js';
-import { scene, layers, cells, byId, cellAt, landmarks, models, modelOf, PAPER, hideForBake } from './scene.js';
+import { scene, layers, cells, byId, cellAt, landmarks, models, modelOf, PAPER, hideForBake, WASH } from './scene.js';
 import { HEAD } from './pins.js';
 import { createView } from './view.js';
 
@@ -25,7 +25,7 @@ function applyLook() {
   for (const c of cells) {
     const sel = state.region === c && !state.landmark, hot = state.hoverRegion === c;
     c.wash.visible = state.colours || sel || hot;
-    c.wash.material.opacity = sel ? 0.1 : hot ? 0.06 : c.tone;
+    c.wash.material.opacity = sel ? WASH.picked : hot ? WASH.hover : WASH.on;
     c.outline.visible = sel;
   }
   const on = state.active;
